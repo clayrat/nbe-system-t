@@ -29,6 +29,20 @@ Example mul_3_2 :
   norm (tmul (numeral 3) (numeral 2) : tm [] tN) = nnumeral 6.
 Proof. reflexivity. Qed.
 
+(** ** Unit
+
+    Unit is an intensional base type in this development: [tt] is canonical,
+    while an open variable remains neutral. There is deliberately no Unit
+    η-rule identifying every term of Unit type with [tt]. *)
+
+Example unit_closed :
+  norm (tunit : tm [] tUnit) = nunit.
+Proof. reflexivity. Qed.
+
+Example unit_open :
+  norm (tvar vz : tm [tUnit] tUnit) = nne (nvar vz).
+Proof. reflexivity. Qed.
+
 (** ** η at function type (open, functional)
 
     In context [[N ⇒ N]] the variable [f = vz]. Its η-expansion [λx. f x]

@@ -3,10 +3,9 @@
 The extracted `nbe.ml` has two cosmetic warts: `Obj.magic` casts around semantic
 values, and a `cxt`/`ty` field on essentially every constructor of `var`, `tm`,
 `nf`, `ne`. This note records why they are there, whether they can be removed,
-and the decision we took. Short version: **leave the Coq development as-is; the
-warts are the price of staying faithful to Abel Ch. 2, and removing them means a
-different algorithm and re-doing the M4/M5 proofs.** The clean, `Obj.magic`-free
-hand-written version already lives at `../reference/nbe_native.ml`.
+and the decision we took. Short version: the casts and retained indices are
+independent consequences of the semantic and syntactic design. The clean,
+`Obj.magic`-free hand-written version lives at `../reference/nbe_native.ml`.
 
 ## The two problems have independent root causes
 
@@ -20,7 +19,7 @@ Each is tied to one of plan.md's core design decisions.
 ```coq
 Fixpoint sem (T : ty) (Γ : cxt) : Type :=
   match T with
-  | tN     => SemNat Γ
+  | tbase b => nf Γ (tbase b)
   | A ⇒ B  => forall Δ, ope Δ Γ -> sem A Δ -> sem B Δ
   | A × B  => sem A Γ * sem B Γ
   end.
@@ -33,7 +32,7 @@ values as an honest inductive is rejected by the positivity checker.
 
 ```coq
 Inductive value : cxt -> ty -> Type :=
-| VNat : forall Γ, nat -> value Γ tN
+| VBase : forall Γ b, nf Γ (tbase b) -> value Γ (tbase b)
 | VFun : forall Γ A B,
     (forall Δ, ope Δ Γ -> value Δ A -> value Δ B) -> value Γ (tarr A B).
 (* Error: Non strictly positive occurrence of "value" in
@@ -55,6 +54,35 @@ Coq: OCaml accepts the negative recursive variant
 `VFun of (ctx -> ope -> value -> value)`. It therefore keeps the higher-order
 Kripke functions and avoids `Obj.magic`; it is not defunctionalized and does not
 use closures.
+
+### Base types and Unit
+
+The core separates the extensible base-type universe from the arrow and product
+type formers:
+
+```coq
+Inductive base := bNat | bUnit.
+Inductive ty := tbase (b : base) | tarr (A B : ty) | tprod (A B : ty).
+```
+
+All base types share one semantic clause: `sem (tbase b) Γ` is
+`nf Γ (tbase b)`. Reflection is therefore `nne`, reification is the identity,
+and semantic renaming is `nf_ren`. The base cases of the logical relation and
+natural PER are generic too. The old `SemNat`, `semnat_ren`, and `reify_nat`
+layer has disappeared; Nat-specific semantics is confined to `zero`, `suc`, and
+the structural recursor.
+
+Unit adds only `tunit`/`nunit` and the corresponding traversal and evaluator
+cases. It is intentionally **intensional**: `tt` is canonical, but an open
+`u : Unit` normalizes to the neutral `u`. There is no Unit η-law identifying
+every Unit term with `tt`, which keeps all base types on the same normal-form
+semantics instead of introducing a special quotient.
+
+This is also the intended extension point for Bool. Bool constructors would be
+as local as Unit; the useful eliminator additionally needs a neutral blocked
+conditional and its evaluator, embedding/renaming, logical-relation, PER,
+extraction, and test cases. The presheaf and generic base
+reflection/reification infrastructure would remain unchanged.
 
 ### 2. `cxt`/`ty` on every constructor ⟸ intrinsic typing
 

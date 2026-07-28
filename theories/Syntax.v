@@ -13,10 +13,17 @@ Import ListNotations.
 
 (** ** Types and contexts *)
 
+Inductive base : Type :=
+| bNat  : base
+| bUnit : base.
+
 Inductive ty : Type :=
-| tN    : ty
+| tbase : base -> ty
 | tarr  : ty -> ty -> ty
 | tprod : ty -> ty -> ty.
+
+Notation tN := (tbase bNat).
+Notation tUnit := (tbase bUnit).
 
 (* [S ⇒ T] is Abel's [S → T]; [S × T] is the product. [×] binds tighter. *)
 Declare Scope ty_scope.
@@ -57,6 +64,7 @@ Inductive tm : cxt -> ty -> Type :=
 | tzero : forall {Γ}, tm Γ tN
 | tsuc  : forall {Γ}, tm Γ tN -> tm Γ tN
 | trec  : forall {Γ T}, tm Γ T -> tm Γ (tN ⇒ T ⇒ T) -> tm Γ tN -> tm Γ T
+| tunit : forall {Γ}, tm Γ tUnit
 | tvar  : forall {Γ T}, var Γ T -> tm Γ T
 | tlam  : forall {Γ S T}, tm (S :: Γ) T -> tm Γ (S ⇒ T)
 | tapp  : forall {Γ S T}, tm Γ (S ⇒ T) -> tm Γ S -> tm Γ T

@@ -18,7 +18,7 @@
       2. [LR_conv]: [LR] respects [defeq] on the term side.
       3. [sandwich]: reflection lands in [LR]; reification is [defeq] to the
          term. Proved by mutual induction on the type.
-      4. [LR_semrec]: the recursor preserves [LR] (induction on the [SemNat]).
+      4. [LR_semrec]: the recursor preserves [LR] (induction on Nat normal forms).
       5. [fundamental]: every term is [LR]-related to its evaluation.
       6. [soundness]: instantiate the fundamental lemma at the identity. *)
 
@@ -56,10 +56,10 @@ Definition ne_emb_natural {Γ T} := proj2 nf_ne_emb_natural Γ T.
     to related results", again quantified over extensions. *)
 Fixpoint LR (T : ty) : forall {Γ}, tm Γ T -> sem T Γ -> Prop :=
   match T as T0 return forall Γ, tm Γ T0 -> sem T0 Γ -> Prop with
-  | tN =>
+  | tbase b =>
       fun Γ t n =>
         forall Δ (o : ope Δ Γ),
-          defeq Δ tN (tm_ren o t) (nf_emb (reify_nat (semnat_ren o n)))
+          defeq Δ (tbase b) (tm_ren o t) (nf_emb (nf_ren o n))
   | A ⇒ B =>
       fun Γ r f =>
         forall Δ (o : ope Δ Γ) (s : tm Δ A) (a : sem A Δ),
@@ -105,8 +105,8 @@ Qed.
 Lemma LR_mono : forall T {Γ Δ} (o : ope Δ Γ) (t : tm Γ T) (a : sem T Γ),
     LR T t a -> LR T (tm_ren o t) (sem_ren T o a).
 Proof.
-  induction T as [| A IHA B IHB | A IHA B IHB]; intros Γ Δ o t a H.
-  - intros Δ' o'. cbn in *. rewrite <- tm_ren_comp, <- semnat_ren_comp. apply H.
+  induction T as [b | A IHA B IHB | A IHA B IHB]; intros Γ Δ o t a H.
+  - intros Δ' o'. cbn in *. rewrite <- tm_ren_comp, <- nf_ren_comp. apply H.
   - intros Δ' o' s a' Ha. cbn in *. rewrite <- tm_ren_comp.
     apply (H _ (ope_comp o' o) s a' Ha).
   - destruct H as [H1 H2]. split.
@@ -119,7 +119,7 @@ Qed.
 Lemma LR_conv : forall T {Γ} (t t' : tm Γ T) (a : sem T Γ),
     defeq Γ T t t' -> LR T t' a -> LR T t a.
 Proof.
-  induction T as [| A IHA B IHB | A IHA B IHB]; intros Γ t t' a Hdefeq H.
+  induction T as [b | A IHA B IHB | A IHA B IHB]; intros Γ t t' a Hdefeq H.
   - intros Δ o. cbn in *. eapply deq_trans; [ apply (defeq_ren Hdefeq) | apply H ].
   - intros Δ o s a' Ha.
     apply (IHB _ (tapp (tm_ren o t) s) (tapp (tm_ren o t') s)).
@@ -153,9 +153,9 @@ Lemma sandwich : forall T,
      forall Δ (o : ope Δ Γ),
        defeq Δ T (tm_ren o t) (nf_emb (nf_ren o (reify T a)))).
 Proof.
-  induction T as [| A [IHPA IHQA] B [IHPB IHQB] | A [IHPA IHQA] B [IHPB IHQB]]; split.
+  induction T as [b | A [IHPA IHQA] B [IHPB IHQB] | A [IHPA IHQA] B [IHPB IHQB]]; split.
   - (* reflect, base *) intros Γ u' u H Δ o. cbn. apply H.
-  - (* reify, base *) intros Γ t a H Δ o. cbn. rewrite reify_nat_natural. apply H.
+  - (* reify, base *) intros Γ t a H Δ o. cbn. apply H.
   - (* reflect, arrow *) intros Γ u' u H Δ o s a Ha. cbn.
     apply (IHPB _ (tapp (tm_ren o u') s) (napp (ne_ren o u) (reify A a))).
     intros Δ' o'. cbn. rewrite <- tm_ren_comp, <- ne_ren_comp.
@@ -196,33 +196,38 @@ Proof. intros. apply LR_reflect. intros Δ o. cbn. apply deq_refl. Qed.
 
 (** ** The recursor preserves [LR] (Abel §2.5's updated [rec], soundly)
 
-    [emb_nat na] is the term read back from a semantic natural. First: any
-    semantic natural is [LR]-related to its own readback ([LR_emb_nat]). The core
-    lemma [LR_semrec_emb] then goes by induction on the [SemNat] with the
+    [emb_nat na] is the term embedding of a Nat normal form. First: any such
+    normal form is [LR]-related to its own embedding ([LR_emb_nat]). The core
+    lemma [LR_semrec_emb] then goes by induction on the Nat normal form with the
     scrutinee fixed to [emb_nat na]; [LR_semrec] bridges from an arbitrary
     [LR]-related scrutinee via [LR_conv] (a related [n] is [defeq] to
     [emb_nat na]). *)
-Definition emb_nat {Γ} (na : SemNat Γ) : tm Γ tN := nf_emb (reify_nat na).
+Definition emb_nat {Γ} (na : nf Γ tN) : tm Γ tN := nf_emb na.
 
-Lemma LR_emb_nat : forall {Γ} (na : SemNat Γ), LR tN (emb_nat na) na.
+Lemma LR_emb_nat : forall {Γ} (na : nf Γ tN), LR tN (emb_nat na) na.
 Proof.
   intros Γ na Δ o. cbn. unfold emb_nat.
-  rewrite nf_emb_natural, reify_nat_natural. apply deq_refl.
+  rewrite nf_emb_natural. apply deq_refl.
 Qed.
 
 Lemma LR_semrec_emb : forall {Γ T} (z : tm Γ T) (za : sem T Γ)
     (s : tm Γ (tN ⇒ T ⇒ T)) (sa : sem (tN ⇒ T ⇒ T) Γ),
     LR T z za -> LR (tN ⇒ T ⇒ T) s sa ->
-    forall (na : SemNat Γ), LR T (trec z s (emb_nat na)) (semrec za sa na).
+    forall (na : nf Γ tN), LR T (trec z s (emb_nat na)) (semrec za sa na).
 Proof.
-  intros Γ T z za s sa Hz Hs na; induction na as [| na' IH | u].
+  intros Γ T z za s sa Hz Hs na.
+  revert T z za s sa Hz Hs.
+  induction Γ, na using nf_nat_ind; intros T z za s sa Hz Hs.
   - (* zero *) apply (LR_conv _ _ z); [ apply deq_rec_zero | exact Hz ].
   - (* suc *)
-    apply (LR_conv _ _ (tapp (tapp s (emb_nat na')) (trec z s (emb_nat na')))).
+    apply (LR_conv _ _
+      (tapp (tapp s (emb_nat na)) (trec z s (emb_nat na)))).
     { apply deq_rec_suc. }
-    pose proof (Hs Γ ope_id (emb_nat na') na' (LR_emb_nat na')) as Hs1.
+    pose proof (Hs Γ ope_id (emb_nat na) na (LR_emb_nat na)) as Hs1.
     rewrite tm_ren_id in Hs1.
-    pose proof (Hs1 Γ ope_id (trec z s (emb_nat na')) (semrec za sa na') IH) as Hs2.
+    pose proof (Hs1 Γ ope_id (trec z s (emb_nat na))
+                     (semrec za sa na)
+                     (IHna T z za s sa Hz Hs)) as Hs2.
     rewrite tm_ren_id in Hs2. exact Hs2.
   - (* stuck on a neutral: reify z and s, reflect a neutral [nrec] *)
     apply (LR_reflect T _ (trec z s (ne_emb u))
@@ -236,13 +241,13 @@ Qed.
 Lemma LR_semrec : forall {Γ T} (z : tm Γ T) (za : sem T Γ)
     (s : tm Γ (tN ⇒ T ⇒ T)) (sa : sem (tN ⇒ T ⇒ T) Γ),
     LR T z za -> LR (tN ⇒ T ⇒ T) s sa ->
-    forall (n : tm Γ tN) (na : SemNat Γ), LR tN n na ->
+    forall (n : tm Γ tN) (na : nf Γ tN), LR tN n na ->
       LR T (trec z s n) (semrec za sa na).
 Proof.
   intros Γ T z za s sa Hz Hs n na Hn.
   apply (LR_conv _ _ (trec z s (emb_nat na))).
   - apply deq_rec; [ apply deq_refl | apply deq_refl | ].
-    pose proof (Hn Γ ope_id) as Hn0. rewrite tm_ren_id, semnat_ren_id in Hn0.
+    pose proof (Hn Γ ope_id) as Hn0. rewrite tm_ren_id, nf_ren_id in Hn0.
     exact Hn0.
   - apply LR_semrec_emb; assumption.
 Qed.
@@ -266,6 +271,7 @@ Proof.
   - (* tsuc *) intros Δ' o. cbn. apply deq_suc. apply (IHt _ σ ρ Hσ).
   - (* trec *)
     apply (LR_semrec _ _ _ _ (IHt1 _ σ ρ Hσ) (IHt2 _ σ ρ Hσ) _ _ (IHt3 _ σ ρ Hσ)).
+  - (* tunit *) intros Δ' o. cbn. apply deq_refl.
   - (* tvar *) apply Hσ.
   - (* tlam *) intros Δ' o s a Ha.
     apply (LR_conv _ _ (subst (ext_sub (fun U x => tm_ren o (σ U x)) s) t)).

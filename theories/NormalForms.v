@@ -11,8 +11,8 @@
 
     Note the neutral recursor [nrec] is fully applied (plan.md §2): its
     scrutinee is a *neutral* natural, its [z] and [s] arguments are already
-    normal. And note [nne] embeds neutrals into normal forms only at base type
-    [tN] — a neutral of function (resp. product) type must still be η-expanded
+    normal. And note [nne] embeds neutrals into normal forms only at a base type
+    — a neutral of function (resp. product) type must still be η-expanded
     to a [nlam] (resp. [npair]), which is what makes the normal forms η-long.
     Products follow the same pattern as arrows: at product type a normal form
     is a pair, and an unknown pair blocks projection ([nfst]/[nsnd]). *)
@@ -24,7 +24,8 @@ From NbE Require Import Syntax OPE.
 Inductive nf : cxt -> ty -> Type :=
 | nzero : forall {Γ}, nf Γ tN
 | nsuc  : forall {Γ}, nf Γ tN -> nf Γ tN
-| nne   : forall {Γ}, ne Γ tN -> nf Γ tN
+| nunit : forall {Γ}, nf Γ tUnit
+| nne   : forall {Γ b}, ne Γ (tbase b) -> nf Γ (tbase b)
 | nlam  : forall {Γ S T}, nf (S :: Γ) T -> nf Γ (S ⇒ T)
 | npair : forall {Γ S T}, nf Γ S -> nf Γ T -> nf Γ (S × T)
 
@@ -47,6 +48,7 @@ Fixpoint nf_ren {Δ Γ T} (o : ope Δ Γ) (v : nf Γ T) {struct v} : nf Δ T :=
   match v in nf G T' return ope Δ G -> nf Δ T' with
   | nzero    => fun _ => nzero
   | nsuc v'  => fun o => nsuc (nf_ren o v')
+  | nunit    => fun _ => nunit
   | nne u    => fun o => nne (ne_ren o u)
   | nlam v'  => fun o => nlam (nf_ren (ope_keep o) v')
   | npair v1 v2 => fun o => npair (nf_ren o v1) (nf_ren o v2)
@@ -75,6 +77,7 @@ Fixpoint nf_emb {Γ T} (v : nf Γ T) {struct v} : tm Γ T :=
   match v with
   | nzero   => tzero
   | nsuc v' => tsuc (nf_emb v')
+  | nunit   => tunit
   | nne u   => ne_emb u
   | nlam v' => tlam (nf_emb v')
   | npair v1 v2 => tpair (nf_emb v1) (nf_emb v2)
@@ -101,6 +104,40 @@ with ne_emb {Γ T} (u : ne Γ T) {struct u} : tm Γ T :=
 Scheme nf_mutind := Induction for nf Sort Prop
   with ne_mutind := Induction for ne Sort Prop.
 Combined Scheme nf_ne_mutind from nf_mutind, ne_mutind.
+
+(** A specialized, axiom-free induction principle for natural normal forms.
+    [nf] has both its context and type as indices, so dependent induction on
+    [n : nf Γ tN] otherwise tends to introduce an equality-elimination axiom.
+    By defining the motive on every [nf] and making non-Nat cases trivially
+    [True], ordinary structural recursion supplies exactly the three reachable
+    Nat cases. *)
+Fixpoint nf_nat_ind_internal
+    (P : forall Γ, nf Γ tN -> Prop)
+    (Hz : forall Γ, P Γ nzero)
+    (Hs : forall Γ (n : nf Γ tN), P Γ n -> P Γ (nsuc n))
+    (Hne : forall Γ (u : ne Γ tN), P Γ (nne u))
+    {Γ U} (n : nf Γ U) {struct n} :
+    match U as U0 return nf Γ U0 -> Prop with
+    | tbase bNat => fun n0 => P Γ n0
+    | _ => fun _ => True
+    end n.
+Proof.
+  destruct n.
+  - apply Hz.
+  - apply Hs. exact (@nf_nat_ind_internal P Hz Hs Hne Γ tN n).
+  - exact I.
+  - destruct b; [ apply Hne | exact I ].
+  - exact I.
+  - exact I.
+Defined.
+
+Definition nf_nat_ind
+    (P : forall Γ, nf Γ tN -> Prop)
+    (Hz : forall Γ, P Γ nzero)
+    (Hs : forall Γ (n : nf Γ tN), P Γ n -> P Γ (nsuc n))
+    (Hne : forall Γ (u : ne Γ tN), P Γ (nne u))
+    Γ (n : nf Γ tN) : P Γ n :=
+  nf_nat_ind_internal P Hz Hs Hne n.
 
 Lemma nf_ne_ren_id :
   (forall Γ T (v : nf Γ T), nf_ren ope_id v = v) /\

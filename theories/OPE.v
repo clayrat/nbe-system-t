@@ -106,8 +106,11 @@ Fixpoint var_ren {Δ Γ T} (o : ope Δ Γ) {struct o} : var Γ T -> var Δ T :=
     ([var_ren]/[nf_ren]/[ne_ren]/[tm_ren] over [ope_comp]), which all need to
     case on an OPE under a [keep]. *)
 
-Definition ty_eq_dec : forall x y : ty, {x = y} + {x <> y}.
+Definition base_eq_dec : forall x y : base, {x = y} + {x <> y}.
 Proof. decide equality. Defined.
+
+Definition ty_eq_dec : forall x y : ty, {x = y} + {x <> y}.
+Proof. decide equality; apply base_eq_dec. Defined.
 
 Definition cxt_eq_dec : forall x y : cxt, {x = y} + {x <> y}.
 Proof. apply list_eq_dec, ty_eq_dec. Defined.

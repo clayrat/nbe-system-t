@@ -25,9 +25,10 @@ let rec pp_nf (n : nf) : string =
     let k, base = count 0 n in
     (match base with
      | Nzero _ -> string_of_int k
-     | Nne (_, u) -> Printf.sprintf "%d + %s" k (pp_ne u)
+     | Nne (_, _, u) -> Printf.sprintf "%d + %s" k (pp_ne u)
      | other -> Printf.sprintf "%d + %s" k (pp_nf other))
-  | Nne (_, u) -> pp_ne u
+  | Nunit _ -> "tt"
+  | Nne (_, _, u) -> pp_ne u
   | Nlam (_, _, _, v) -> "λ. " ^ pp_nf v
   | Npair (_, _, _, v1, v2) -> "(" ^ pp_nf v1 ^ ", " ^ pp_nf v2 ^ ")"
 
@@ -55,5 +56,7 @@ let () =
   show "f" nf_f "\206\187. (#1 #0)  [= eta above]";
   show "2 + x" nf_stuck "rec(2, ..., #0)  [stuck]";
   show "K" nf_K "\206\187. \206\187. #1";
+  show "tt" nf_unit "tt";
+  show "u" nf_uvar "#0  [open Unit remains neutral]";
   show "pred 3" nf_pred "2";
   show "p" nf_spair "(fst #0, snd #0)  [eta at pair type]"

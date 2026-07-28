@@ -30,6 +30,7 @@ Fixpoint tm_ren {Δ Γ T} (o : ope Δ Γ) (t : tm Γ T) {struct t} : tm Δ T :=
   | tzero      => fun _ => tzero
   | tsuc n     => fun o => tsuc (tm_ren o n)
   | trec z s n => fun o => trec (tm_ren o z) (tm_ren o s) (tm_ren o n)
+  | tunit      => fun _ => tunit
   | tvar x     => fun o => tvar (var_ren o x)
   | tlam b     => fun o => tlam (tm_ren (ope_keep o) b)
   | tapp r s   => fun o => tapp (tm_ren o r) (tm_ren o s)
@@ -62,6 +63,7 @@ Fixpoint subst {Δ Γ T} (σ : sub Δ Γ) (t : tm Γ T) {struct t} : tm Δ T :=
   | tzero      => fun _ => tzero
   | tsuc n     => fun σ => tsuc (subst σ n)
   | trec z s n => fun σ => trec (subst σ z) (subst σ s) (subst σ n)
+  | tunit      => fun _ => tunit
   | tvar x     => fun σ => σ _ x
   | tlam b     => fun σ => tlam (subst (sub_lift σ) b)
   | tapp r s   => fun σ => tapp (subst σ r) (subst σ s)
@@ -104,6 +106,7 @@ Proof.
   - reflexivity.
   - now rewrite IHt.
   - now rewrite IHt1, IHt2, IHt3.
+  - reflexivity.
   - now rewrite var_ren_id.
   - exact (f_equal tlam IHt).
   - now rewrite IHt1, IHt2.

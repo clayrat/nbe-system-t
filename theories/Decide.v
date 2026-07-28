@@ -49,3 +49,15 @@ Example decide_pair_eta :
   defeq [tN × tN] (tN × tN)
     (tpair (tfst (tvar vz)) (tsnd (tvar vz))) (tvar vz).
 Proof. apply defeq_iff_norm. reflexivity. Qed.
+
+Example decide_unit :
+  defeq [] tUnit tunit tunit.
+Proof. apply defeq_iff_norm. reflexivity. Qed.
+
+(** Intensional Unit has no η-law: an open Unit variable is not definitionally
+    equal to [tt]. *)
+Example unit_no_eta :
+  ~ defeq [tUnit] tUnit (tvar vz) tunit.
+Proof.
+  intro H. apply completeness in H. discriminate H.
+Qed.

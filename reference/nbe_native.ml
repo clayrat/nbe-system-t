@@ -4,14 +4,14 @@
    Obj.magic hack?" (contrast the extracted extraction/nbe.ml).
 
    The hack exists because Coq's [sem : ty -> cxt -> Type] is a *type computed by
-   recursion on the type expression* — [sem tN Γ] is [SemNat Γ], [sem (A⇒B) Γ] is
-   a Kripke function type — and OCaml has no type-level computation, so extraction
-   collapses the whole family to [Obj.t] and casts.
+   recursion on the type expression* — [sem (tbase b) Γ] is [nf Γ (tbase b)],
+   [sem (A⇒B) Γ] is a Kripke function type — and OCaml has no type-level
+   computation, so extraction collapses the whole family to [Obj.t] and casts.
 
    The native fix: stop treating [sem] as a computed type and make it one ordinary
    variant with a constructor per *shape* of type:
 
-       VNat  for values at base type      (was [sem tN Γ])
+       VBase for values at base type      (was [sem (tbase b) Γ])
        VFun  for values at function type  (was [sem (A⇒B) Γ])
        VPair for values at product type   (was [sem (A×B) Γ])
 
@@ -34,13 +34,14 @@
 
 (* ===== Syntax ===== *)
 
-type ty = TN | Tarr of ty * ty | Tprod of ty * ty
+type ty = TN | TUnit | Tarr of ty * ty | Tprod of ty * ty
 type var = Vz | Vs of var
 
 type tm =
   | Tzero
   | Tsuc of tm
   | Trec of ty * tm * tm * tm      (* motive type, z, s, scrutinee *)
+  | Tunit
   | Tvar of ty * var
   | Tlam of tm
   | Tapp of tm * tm
@@ -75,13 +76,14 @@ let rec var_ren (o : ope) (x : var) : var =
 
 (* ===== Normal / neutral forms ===== *)
 
-type nf = Nzero | Nsuc of nf | Nne of ne | Nlam of nf | Npair of nf * nf
+type nf = Nzero | Nsuc of nf | Nunit | Nne of ne | Nlam of nf | Npair of nf * nf
 and ne = Nvar of var | Napp of ne * nf | Nrec of nf * nf * ne
        | Nfst of ne | Nsnd of ne
 
 let rec nf_ren (o : ope) : nf -> nf = function
   | Nzero -> Nzero
   | Nsuc v -> Nsuc (nf_ren o v)
+  | Nunit -> Nunit
   | Nne u -> Nne (ne_ren o u)
   | Nlam v -> Nlam (nf_ren (Ope_keep o) v)
   | Npair (v1, v2) -> Npair (nf_ren o v1, nf_ren o v2)
@@ -95,39 +97,28 @@ and ne_ren (o : ope) : ne -> ne = function
 (* ===== The model: one variant [value] in place of the computed [sem] ===== *)
 
 type value =
-  | VNat of snat
+  | VBase of nf
   | VFun of (ctx -> ope -> value -> value)   (* Kripke: forall Δ, ope Δ Γ -> … *)
   | VPair of value * value
-and snat = SZero | SSuc of snat | SNe of ne
-
-let rec snat_ren (o : ope) : snat -> snat = function
-  | SZero -> SZero
-  | SSuc n -> SSuc (snat_ren o n)
-  | SNe u -> SNe (ne_ren o u)
 
 (* sem_ren dispatches on the *value*, not the type — so, unlike the Coq
    [sem_ren], it needs no type argument. *)
 let rec sem_ren (o : ope) : value -> value = function
-  | VNat n -> VNat (snat_ren o n)
+  | VBase n -> VBase (nf_ren o n)
   | VFun f -> VFun (fun d o' a -> f d (ope_comp o' o) a)
   | VPair (a, b) -> VPair (sem_ren o a, sem_ren o b)
-
-let rec reify_nat : snat -> nf = function
-  | SZero -> Nzero
-  | SSuc n -> Nsuc (reify_nat n)
-  | SNe u -> Nne u
 
 (* reflect needs no context; reify needs it to form [wk] under a binder. *)
 let rec reflect (t : ty) (u : ne) : value =
   match t with
-  | TN -> VNat (SNe u)
+  | TN | TUnit -> VBase (Nne u)
   | Tarr (a, b) ->
     VFun (fun _d o arg -> reflect b (Napp (ne_ren o u, reify a _d arg)))
   | Tprod (a, b) -> VPair (reflect a (Nfst u), reflect b (Nsnd u))
 
 and reify (t : ty) (g : ctx) (v : value) : nf =
   match t, v with
-  | TN, VNat n -> reify_nat n
+  | (TN | TUnit), VBase n -> n
   | Tarr (a, b), VFun f ->
     Nlam (reify b (g + 1) (f (g + 1) (wk g) (reflect a (Nvar Vz))))
   | Tprod (a, b), VPair (x, y) -> Npair (reify a g x, reify b g y)
@@ -145,30 +136,32 @@ let env_ren (o : ope) (env : env) : env =
 let env_ext (env : env) (a : value) : env =
   fun t x -> match x with Vz -> a | Vs y -> env t y
 
-let rec semrec (t : ty) (g : ctx) (z : value) (s : value) (n : snat) : value =
+let rec semrec (t : ty) (g : ctx) (z : value) (s : value) (n : nf) : value =
   match n with
-  | SZero -> z
-  | SSuc n' ->
+  | Nzero -> z
+  | Nsuc n' ->
     (match s with
      | VFun f ->
-       (match f g (ope_id g) (VNat n') with
+       (match f g (ope_id g) (VBase n') with
         | VFun step -> step g (ope_id g) (semrec t g z s n')
         | _ -> assert false)
      | _ -> assert false)
-  | SNe u ->
+  | Nne u ->
     reflect t (Nrec (reify t g z, reify (Tarr (TN, Tarr (t, t))) g s, u))
+  | Nunit | Nlam _ | Npair _ -> assert false
 
 (* [eval] recurses on the term rather than on a typing derivation. [Trec] carries
    its motive and [Tvar] carries the variable type needed for environment lookup.
    [g] is only the target-context length used to build identity/weakening OPEs. *)
 let rec eval (g : ctx) (env : env) (t : tm) : value =
   match t with
-  | Tzero -> VNat SZero
-  | Tsuc t' -> (match eval g env t' with VNat n -> VNat (SSuc n) | _ -> assert false)
+  | Tzero -> VBase Nzero
+  | Tsuc t' -> (match eval g env t' with VBase n -> VBase (Nsuc n) | _ -> assert false)
   | Trec (ty, z, s, n) ->
     (match eval g env n with
-     | VNat nn -> semrec ty g (eval g env z) (eval g env s) nn
+     | VBase nn -> semrec ty g (eval g env z) (eval g env s) nn
      | _ -> assert false)
+  | Tunit -> VBase Nunit
   | Tvar (ty, x) -> env ty x
   | Tlam t' -> VFun (fun d o arg -> eval d (env_ext (env_ren o env) arg) t')
   | Tapp (r, u) ->
@@ -225,6 +218,7 @@ let rec pp_nf n =
      | Nzero -> string_of_int k
      | Nne u -> Printf.sprintf "%d + %s" k (pp_ne u)
      | other -> Printf.sprintf "%d + %s" k (pp_nf other))
+  | Nunit -> "tt"
   | Nne u -> pp_ne u
   | Nlam v -> "\206\187. " ^ pp_nf v
   | Npair (v1, v2) -> "(" ^ pp_nf v1 ^ ", " ^ pp_nf v2 ^ ")"
@@ -247,4 +241,6 @@ let () =
   show "K" 0 (Tarr (TN, Tarr (TN, TN))) (Tlam (Tlam (Tvar (TN, Vs Vz))));
   show "pred 3" 0 TN (tpred (numeral 3));
   show "pred x" 1 TN (tpred (Tvar (TN, Vz)));
-  show "p" 1 (Tprod (TN, TN)) (Tvar (Tprod (TN, TN), Vz))
+  show "p" 1 (Tprod (TN, TN)) (Tvar (Tprod (TN, TN), Vz));
+  show "tt" 0 TUnit Tunit;
+  show "u" 1 TUnit (Tvar (TUnit, Vz))

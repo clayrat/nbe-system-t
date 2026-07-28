@@ -15,7 +15,7 @@
     and harmless — the algorithm is still evaluated by OCaml normally. A native,
     [Obj.magic]-free rewrite is in reference/nbe_native.ml: it replaces the
     computed type family [sem] with one ordinary variant
-    [value = VNat | VFun | VPair],
+    [value = VBase | VFun | VPair],
     at the cost of an [assert false] in the branches the dependent type used to
     rule out (value shape vs. type). See its header for the full discussion.
 
@@ -49,8 +49,8 @@ Import ListNotations.
 Extraction Language OCaml.
 
 (* Map Coq's [nat] onto native OCaml ints so numerals read as ordinary integers
-   on the OCaml side. [numeral]/[reify_nat] build/consume unary [nat]; whole
-   numbers that survive normalization then print as [int]s. Coq-originated
+   on the OCaml side. [numeral] consumes unary [nat]; whole numbers that survive
+   normalization then print compactly. Coq-originated
    values are nonnegative, but the extracted API exposes [int] to OCaml callers,
    so the eliminator treats every [n <= 0] as zero instead of recursing forever
    on a negative input. *)
@@ -71,6 +71,8 @@ Definition ex_eta   : tm [tN ⇒ tN] (tN ⇒ tN) := tlam (tapp (tvar (vs vz)) (t
 Definition ex_f     : tm [tN ⇒ tN] (tN ⇒ tN) := tvar vz.
 Definition ex_stuck : tm [tN] tN             := tadd (numeral 2) (tvar vz).
 Definition ex_K     : tm [] (tN ⇒ tN ⇒ tN)   := tlam (tlam (tvar (vs vz))).
+Definition ex_unit  : tm [] tUnit             := tunit.
+Definition ex_uvar  : tm [tUnit] tUnit        := tvar vz.
 
 (** Products: predecessor by pair recursion (invariant: [rec ... k = (k-1, k)]),
     and the η-expansion of a pair variable. These mirror Tests.v's [pred_3] and
@@ -89,6 +91,8 @@ Definition nf_eta   := norm ex_eta.
 Definition nf_f     := norm ex_f.
 Definition nf_stuck := norm ex_stuck.
 Definition nf_K     := norm ex_K.
+Definition nf_unit  := norm ex_unit.
+Definition nf_uvar  := norm ex_uvar.
 Definition nf_pred  := norm ex_pred.
 Definition nf_spair := norm ex_spair.
 
@@ -99,4 +103,4 @@ Set Extraction Output Directory ".".
 Extraction "nbe.ml"
   norm nf_emb
   numeral tadd tmul add_fun mul_fun tpred
-  nf_add nf_mul nf_eta nf_f nf_stuck nf_K nf_pred nf_spair.
+  nf_add nf_mul nf_eta nf_f nf_stuck nf_K nf_unit nf_uvar nf_pred nf_spair.

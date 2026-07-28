@@ -15,8 +15,8 @@ Open Scope ty_scope.
 Lemma SEq_ren_comp : forall T {Γ Δ Δ'} (o1 : ope Δ Δ') (o2 : ope Δ' Γ) (a a' : sem T Γ),
     SEq T a a' -> SEq T (sem_ren T (ope_comp o1 o2) a) (sem_ren T o1 (sem_ren T o2 a')).
 Proof.
-  induction T as [| A IHA B IHB | A IHA B IHB]; intros Γ Δ Δ' o1 o2 a a' H.
-  - cbn in *. rewrite semnat_ren_comp. now rewrite H.
+  induction T as [b | A IHA B IHB | A IHA B IHB]; intros Γ Δ Δ' o1 o2 a a' H.
+  - cbn in *. rewrite nf_ren_comp. now rewrite H.
   - intros Δ0 o0 b b' Hb.
     destruct (H Δ0 (ope_comp o0 (ope_comp o1 o2)) b b' Hb) as [Hc Hs]. split.
     + cbn. rewrite !ope_comp_assoc. exact Hc.
@@ -55,6 +55,7 @@ Proof.
       * exact (Hsc Δ' o).
       * exact (SEq_refl_r _ _ _ Hz1).
       * exact (SEq_refl_r _ _ _ Hs1).
+  - split; [ reflexivity | intros; reflexivity ].
   - split; [ apply Hρ | intros Δ' o; apply SEq_ren; apply Hρ ].
   - split.
     + intros Δ0 o a a' Ha. split.
@@ -141,6 +142,7 @@ Proof.
   - cbn. f_equal. exact (IHt _ _ o _ _ Hρ).
   - cbn. pose proof (IHt3 _ _ o _ _ Hρ) as Hn3. cbn in Hn3. rewrite Hn3.
     apply SEq_semrec; [ exact (IHt1 _ _ o _ _ Hρ) | exact (IHt2 _ _ o _ _ Hρ) ].
+  - reflexivity.
   - cbn. apply Hρ.
   - intros Δ0 oo a a' Ha. split.
     + eapply (SEq_trans T).
@@ -194,6 +196,7 @@ Proof.
   - cbn. f_equal. exact (IHt _ _ σ _ _ Hρ).
   - cbn. pose proof (IHt3 _ _ σ _ _ Hρ) as Hn3. cbn in Hn3. rewrite Hn3.
     apply SEq_semrec; [ exact (IHt1 _ _ σ _ _ Hρ) | exact (IHt2 _ _ σ _ _ Hρ) ].
+  - reflexivity.
   - cbn. exact (proj1 (eval_fund _ ρ ρ' Hρ)).
   - intros Δ0 oo a a' Ha.
     assert (BR : SEnv (fun U x => eval (sub_lift σ U x) (env_ext (env_ren oo ρ') a'))
