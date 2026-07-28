@@ -1,11 +1,11 @@
-(** * Kripke natural-PER for completeness (plan_amendment2.md, M4')
+(** * Kripke natural-PER for completeness
 
     [SEq] is a *natural* PER on semantic values: at arrows it carries both a
-    congruence clause and a naturality *square*. Amendment 1's congruence-only
-    relation was insufficient for System T — [semrec]'s [SSuc] clause applies
-    semantic values at an algorithm-chosen [ope_id] inside a structural
-    recursion, so [eval_fund]'s commuting conjunct needs the square of those
-    values, which congruence-only self-relatedness cannot carry.
+    congruence clause and a naturality *square*. A congruence-only relation is
+    insufficient for System T: [semrec]'s successor clause applies semantic
+    values at an algorithm-chosen [ope_id] inside a structural recursion, so
+    [eval_fund]'s commuting conjunct needs the square of those values, which
+    congruence-only self-relatedness cannot carry.
 
     Countermodel (why the square must be *in* the relation, not derived): the
     type-correct [f Δ o a := match o with ope_drop _ => SZero | _ => a end] is
@@ -37,7 +37,8 @@ Fixpoint SEq (T : ty) : forall {Γ}, sem T Γ -> sem T Γ -> Prop :=
       SEq A (fst p) (fst p') /\ SEq B (snd p) (snd p')
   end.
 
-(* (2) sem_ren preserves SEq. No PER laws used, so item (1) may use this. *)
+(* [sem_ren] preserves [SEq]. This proof does not use the PER laws, so it can
+   itself be used while establishing them. *)
 Lemma SEq_ren : forall T {Γ Δ} (o : ope Δ Γ) (a a' : sem T Γ),
     SEq T a a' -> SEq T (sem_ren T o a) (sem_ren T o a').
 Proof.
@@ -64,7 +65,7 @@ Proof.
   - destruct H as [H1 H2]. split; [ exact (IHA _ _ _ H1) | exact (IHB _ _ _ H2) ].
 Qed.
 
-(* (1) PER laws: symmetry and transitivity, mutual induction on the type. *)
+(* PER laws: symmetry and transitivity, by mutual induction on the type. *)
 Lemma SEq_PER : forall T,
   (forall Γ (a a' : sem T Γ), SEq T a a' -> SEq T a' a) /\
   (forall Γ (a a' a'' : sem T Γ), SEq T a a' -> SEq T a' a'' -> SEq T a a'').

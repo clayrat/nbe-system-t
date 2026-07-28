@@ -10,7 +10,8 @@ independent consequences of the semantic and syntactic design. The clean,
 ## The two problems have independent root causes
 
 They are not one issue and cannot be fixed together by any clever Coq phrasing.
-Each is tied to one of plan.md's core design decisions.
+One follows from the higher-order Kripke semantics; the other follows from
+intrinsically typed syntax.
 
 ### 1. `Obj.magic` ⟸ the Kripke higher-order semantics
 
@@ -47,7 +48,7 @@ higher-order model and removes `Obj.magic` from extraction.** The Coq-extractabl
 escape is to make functions *first-order data* — defunctionalize them into
 **closures** (`VClos of env * tm`), which is strictly positive (Coq accepts it)
 and extracts with no casts, but is a *different algorithm* (an abstract machine,
-not presheaf exponentials) and reverses plan.md decision #3.
+not presheaf exponentials) rather than the higher-order semantics used here.
 
 The hand-written `reference/nbe_native.ml` takes an option unavailable inside
 Coq: OCaml accepts the negative recursive variant
@@ -96,9 +97,9 @@ type-directed; the OPE formulation recurses on contexts). See the header of
 
 The only way to make them disappear is **extrinsic** syntax: an untyped
 `tm : Type` plus a typing judgment in `Prop`, which extraction erases. That
-reverses plan.md decision #1 — and is exactly the switch Abel makes *after* this
-chapter (§2.7: intrinsic typing "does not scale... we switch to an extrinsic,
-terms-first style").
+abandons the intrinsic typing used throughout this development — and is exactly
+the switch Abel makes *after* this chapter (§2.7: intrinsic typing "does not
+scale... we switch to an extrinsic, terms-first style").
 
 ### Numeric contexts in the native reference
 
@@ -160,13 +161,13 @@ using OCaml's support for negative recursive variants directly.
 
 ## Why it is not worth it here
 
-The cost is not just rewriting `Model.v`. The logical relation, the sandwich
-lemmas, and the fundamental lemma of **M4/M5 are defined by recursion on the
-intrinsic `sem` and over intrinsically-typed terms**. Going extrinsic + closures
-redoes every one of those proofs against the new model (now also carrying
-well-typedness side conditions that intrinsic typing gives for free). That trades
-the plan's priorities — pedagogical clarity, fidelity to Abel — for extraction
-quality, and re-spends most of the M4/M5 effort.
+The cost is not just rewriting `Model.v`. The logical relation, sandwich lemmas,
+and fundamental lemmas are defined by recursion on the intrinsic `sem` and over
+intrinsically typed terms. Going extrinsic + closures redoes every one of those
+proofs against the new model, now also carrying well-typedness side conditions
+that intrinsic typing gives for free. That trades pedagogical clarity and
+fidelity to Abel for extraction quality, and requires rebuilding most of the
+metatheory.
 
 ## Decision
 
@@ -178,6 +179,6 @@ run) `../reference/nbe_native.ml` instead.
 If clean extraction ever becomes a primary goal, the sensible middle option is
 the **intrinsic + closures** cell (top-right): it removes `Obj.magic` for a
 moderate `Model.v` rewrite, keeps the indices, and — crucially — keeps intrinsic
-typing so the M4/M5 proof architecture survives largely intact. Full
+typing so the existing proof architecture survives largely intact. Full
 extrinsic + closures is warranted only if extraction quality outranks fidelity to
 the chapter.

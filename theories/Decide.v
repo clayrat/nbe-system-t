@@ -1,4 +1,4 @@
-(** * Deciding definitional equality (plan.md M6, packaging)
+(** * Deciding definitional equality
 
     The payoff of putting soundness and completeness together: definitional
     equality *is* equality of normal forms. Since [norm t] is a concrete,

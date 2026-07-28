@@ -1,10 +1,10 @@
 (** * OPE via the Equations plugin — REFERENCE ONLY, not part of the build
 
-    plan.md forbids the Equations dependency, and the main development
-    (theories/OPE.v) uses plain-Coq convoy patterns plus a hand-written
-    dependent case principle [ope_cons_case]. This file records what the same
-    definitions and category laws look like *with* Equations, so the trade-off
-    is documented and re-checkable rather than a claim in PROGRESS.md.
+    The main development deliberately avoids an Equations dependency:
+    theories/OPE.v uses plain-Coq convoy patterns plus a hand-written dependent
+    case principle [ope_cons_case]. This file records what the same definitions
+    and category laws look like *with* Equations, so the trade-off remains
+    documented and re-checkable.
 
     It is self-contained (re-declares [ty]/[cxt]/[var]/[ope] rather than
     importing NbE, so it needs no build order) and is NOT listed in _CoqProject.
@@ -23,7 +23,7 @@
        is what leaves unsolved obligations (it wants UIP on the indices); we do
        not need it. See [Print Assumptions] at the bottom.
     4. [Compute]/[vm_compute] reduce, and kernel [reflexivity] regression tests
-       (the M2 acceptance pattern) still work — see the [Example]s at the end.
+       still work — see the [Example]s at the end.
        Caveat: plain [cbv]/[simpl] get *stuck* on Equations-defined functions
        unless [Set Equations Transparent] is on, because Equations marks them
        opaque to tactic-level reduction. This is the one behavioural difference
@@ -93,11 +93,12 @@ Proof.
   - depelim o3; simp ope_comp; now rewrite H.
 Qed.
 
-(** ** A representative M4 functoriality lemma
+(** ** A representative functoriality lemma
 
-    These ([var_ren]/[nf_ren]/[ne_ren]/[tm_ren] respect [ope_comp] and
-    [ope_id]) are the ~10-lemma budget plan.md's risk #4 warns about. Shown here
-    for [var_ren] to confirm the Equations style scales past [OPE.v] itself. *)
+    The main development needs a family of lemmas showing that
+    [var_ren]/[nf_ren]/[ne_ren]/[tm_ren] respect [ope_comp] and [ope_id].
+    The representative [var_ren] result below confirms that the Equations style
+    scales past [OPE.v] itself. *)
 
 Lemma var_ren_id {G T} (x : var G T) : var_ren ope_id x = x.
 Proof. induction x; simp ope_id var_ren; congruence. Qed.
@@ -110,7 +111,7 @@ Proof.
     try (depelim x; simp var_ren); try reflexivity; now rewrite H.
 Qed.
 
-(** ** Reduction and the M2 acceptance pattern still work *)
+(** ** Reduction and kernel regression tests still work *)
 
 Compute var_ren (wk (S:=tN)) (vz : var [tN] tN).
 (*  = vs vz  *)

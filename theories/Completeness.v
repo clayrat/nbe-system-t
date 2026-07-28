@@ -1,12 +1,8 @@
-(** * Completeness of NbE via the Kripke natural-PER (plan_amendment2.md, M4')
+(** * Completeness of NbE via the Kripke natural-PER
 
-    [defeq t t' -> nf t = nf t'], AXIOM-FREE (the PER replaces the funext route
-    of the old M4). Built on theories/PER.v. This file holds items 6-9 of the
-    amendment's checklist: the fundamental lemma of the PER model, the semantic
-    substitution lemma up to [SEq], the fundamental lemma for [defeq], and
-    [completeness].
-
-    All of items 6-9 done and axiom-free: completeness is proved. *)
+    [defeq t t' -> nf t = nf t'], axiom-free. Built on theories/PER.v, this
+    file proves the fundamental lemma of the PER model, semantic substitution
+    up to [SEq], the fundamental lemma for [defeq], and [completeness]. *)
 
 From Stdlib Require Import List. Import ListNotations.
 From NbE Require Import Syntax OPE NormalForms Model Subst DefEq PER.

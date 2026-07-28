@@ -50,13 +50,13 @@ Inductive var : cxt -> ty -> Type :=
 (** ** Terms
 
     [Γ] is an *index*, not a parameter: [tlam] stores a term in the extended
-    context [S :: Γ], and we will need to do induction on terms with [Γ] varying
-    (M4's fundamental lemma). A parameter would be pinned to a single [Γ] by the
+    context [S :: Γ], and the fundamental metatheoretic proofs need induction on
+    terms with [Γ] varying. A parameter would be pinned to a single [Γ] by the
     generated induction principle.
 
-    Design decision (plan.md §2): [trec] is *fully applied*, taking all three of
-    [z], [s] and the scrutinee. This matches the neutral grammar of Fig. 2.3,
-    where [rec v_z v_s u] is neutral only when saturated. Abel instead has [rec]
+    The constructor [trec] is *fully applied*, taking all three of [z], [s], and
+    the scrutinee. This matches the neutral grammar of Fig. 2.3, where
+    [rec v_z v_s u] is neutral only when saturated. Abel instead has [rec]
     as a constant of type [Rec_T = T → (N → T → T) → N → T] (Fig. 2.1); partial
     applications of it are recovered here by η-expansion at the source level,
     e.g. [tlam (tlam (tlam (trec (tvar (vs (vs vz))) (tvar (vs vz)) (tvar vz))))]
@@ -79,9 +79,9 @@ Inductive tm : cxt -> ty -> Type :=
 
 (** ** Running examples
 
-    These are the terms Tests.v (M2) normalizes. They are *meta-level*
-    combinators building object terms, which is what lets us instantiate them at
-    open contexts, e.g. [tadd (tvar vz) (numeral 2)] in context [[tN]]. *)
+    These are the terms normalized in Tests.v. They are *meta-level* combinators
+    building object terms, which is what lets us instantiate them at open
+    contexts, e.g. [tadd (tvar vz) (numeral 2)] in context [[tN]]. *)
 
 Fixpoint numeral {Γ} (n : nat) : tm Γ tN :=
   match n with

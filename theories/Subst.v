@@ -3,9 +3,10 @@
     !! This file exists SOLELY so that the β-rule of definitional equality can
     !! be *stated* (Abel Fig. 2.2 needs [t[s/x]]) and so η can be stated (it
     !! needs [tm_ren wk]). The normalizer never substitutes: evaluation goes
-    !! through environments (Model.v) instead. Nothing in Model.v depends on this
-    !! file, and — per plan.md M3 — there are NO substitution lemmas here, only
-    !! the definitions the metatheory statements consume.
+    !! through environments (Model.v) instead. Nothing in Model.v depends on
+    !! this file. The first part defines the operations needed to state the
+    !! metatheory; the second proves their fusion laws for soundness and
+    !! completeness.
 
     Structure mirrors the renamings already in NormalForms.v: recursion on the
     term, going under a binder with [ope_keep] / [sub_lift]. Because matching a
@@ -93,15 +94,14 @@ Definition subst1 {Γ S T} (t : tm (S :: Γ) T) (s : tm Γ S) : tm Γ T :=
             | vs y => fun _  => tvar y
             end) s) t.
 
-(** * Renaming/substitution lemmas (M4)
+(** * Renaming/substitution lemmas
 
-    Everything below is proof infrastructure for soundness (M4), NOT part of the
-    normalizer. It is the "lemma explosion" plan.md risk #4 budgets for: the
-    autosubst-style fusion laws relating [tm_ren], [subst], [ope_comp] and the
-    lifting operators. All are proved by induction on the term with a
-    [var_cons_case] side-lemma for the lifting operator, and all are axiom-free
-    (no functional extensionality — substitutions are compared pointwise via
-    [subst_ext], never as functions). *)
+    Everything below is proof infrastructure for soundness and completeness,
+    not part of the normalizer. The required autosubst-style fusion laws relate
+    [tm_ren], [subst], [ope_comp], and the lifting operators. All are proved by
+    induction on the term with a [var_cons_case] side lemma for the lifting
+    operator, and all are axiom-free (no functional extensionality —
+    substitutions are compared pointwise via [subst_ext], never as functions). *)
 
 (** [tm_ren] is functorial (the term-level [var_ren_id]/[var_ren_comp]). The
     binder cases hold because [ope_keep] commutes with [ope_id]/[ope_comp]

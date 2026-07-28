@@ -12,9 +12,7 @@
     variable in [reify] at function type is literally [vz] in the context
     extended by [wk] (contrast Abel §2.4–2.5, where a fresh name must be invented
     and the whole liftable-term / [⊥] apparatus exists to make that safe). There
-    is no [⊥] and no junk clause [↓Nat(û)(Γ) = zero] anywhere below.
-
-    Order of definitions follows plan.md M2. *)
+    is no [⊥] and no junk clause [↓Nat(û)(Γ) = zero] anywhere below. *)
 
 From Stdlib Require Import List.
 Import ListNotations.
@@ -27,8 +25,7 @@ Open Scope ty_scope.
     [sem T Γ] is Abel's [[[T]]] refined to "at context [Γ]". Every base type is
     interpreted directly by its normal forms; at function type it is a Kripke
     function — quantifying over all extensions [Δ] of [Γ]. This is a [Fixpoint]
-    returning [Type], not an inductive; see plan.md pitfall (a) about universes
-    (we keep [Type]). *)
+    returning [Type], not an inductive. *)
 
 Fixpoint sem (T : ty) (Γ : cxt) : Type :=
   match T with
@@ -55,9 +52,9 @@ Fixpoint sem_ren (T : ty) {Δ Γ} (o : ope Δ Γ) : sem T Γ -> sem T Δ :=
 
 (** ** Reflection and reification (Abel §2.3, the [↑]/[↓] pair)
 
-    Defined by mutual recursion on the *type* (plan.md pitfall (b): the type must
-    be the decreasing argument of both, and Coq checks this syntactically — hence
-    the [{struct T}] on each and the calls on the subterms [S] / [T0]).
+    Defined by mutual recursion on the *type*. The type must be the decreasing
+    argument of both functions, and Coq checks this syntactically — hence the
+    [{struct T}] on each and the calls on the subterms [S] / [T0].
 
       - [reflect] maps a neutral [u : ne Γ T] to a semantic value. At a base
         type it is the normal form [nne u]; at [S ⇒ T0] it becomes the Kripke
@@ -85,9 +82,9 @@ with reify (T : ty) {Γ} (v : sem T Γ) {struct T} : nf Γ T :=
 
 (** ** Environments
 
-    [Env Δ Γ] valuates the variables of [Γ] by semantic values in [Δ]
-    (plan.md §4: environments as functions, not heterogeneous lists — extension
-    and lookup are then trivial). *)
+    [Env Δ Γ] valuates the variables of [Γ] by semantic values in [Δ].
+    Environments are functions rather than heterogeneous lists, which makes
+    extension and lookup direct. *)
 
 Definition Env (Δ Γ : cxt) : Type := forall T, var Γ T -> sem T Δ.
 
@@ -110,8 +107,7 @@ Definition env_ext {Δ Γ S} (ρ : Env Δ Γ) (a : sem S Δ) : Env Δ (S :: Γ) 
     algorithm "produces the code of the recursive function" (§2.3): it reifies
     [z] and [s] and reflects a neutral [nrec], with no [⊥] plumbing. In the
     [nsuc] case, applying the step function [s] to the predecessor and the
-    recursive result uses identity OPEs (plan.md: "Mind the identity OPEs when
-    applying [s]").
+    recursive result uses identity OPEs at the current context.
 
     Matching a [nf Γ tN] must invert the type index, and this definition is in
     the *computational path* of [norm], so we cannot afford an inversion tactic
@@ -185,11 +181,11 @@ Definition semif {T Γ} (c : nf Γ tBool) (vt vf : sem T Γ) : sem T Γ :=
 
 (** ** Evaluation (Abel §2.1's [[[t]]ρ], now producing NbE values)
 
-    Structural recursion on the term. The [tlam] case is the one that beginners
-    get wrong by capturing a stale environment (plan.md risk #3); the fix is to
-    *rename* the captured environment to the use-site context with [env_ren o]
-    before extending it. The convoy [match t in tm G T0 return Env Δ G -> ...]
-    is needed because matching [t] refines [Γ], which appears in [ρ]'s type. *)
+    Structural recursion on the term. The subtlety in the [tlam] case is
+    avoiding capture by a stale environment: the captured environment must be
+    *renamed* to the use-site context with [env_ren o] before it is extended.
+    The convoy [match t in tm G T0 return Env Δ G -> ...] is needed because
+    matching [t] refines [Γ], which appears in [ρ]'s type. *)
 
 Fixpoint eval {Γ T Δ} (t : tm Γ T) (ρ : Env Δ Γ) {struct t} : sem T Δ :=
   match t in tm G T0 return Env Δ G -> sem T0 Δ with
@@ -211,10 +207,10 @@ Fixpoint eval {Γ T Δ} (t : tm Γ T) (ρ : Env Δ Γ) {struct t} : sem T Δ :=
 (** ** The normalizer
 
     The reflected identity environment sends each variable to the reflection of
-    itself as a neutral (Abel's [↑^Γ]); normalizing is then "evaluate in it, then
-    reify". Note the deliverable in plan.md calls this [nf]; that name is taken
-    by the normal-form type (NormalForms.v), so the function is [norm]. It is
-    total and proof-free — [Compute norm t] runs. *)
+    itself as a neutral (Abel's [↑^Γ]); normalizing is then "evaluate in it,
+    then reify". The name [nf] is already taken by the normal-form type
+    (NormalForms.v), so the function is called [norm]. It is total and
+    proof-free — [Compute norm t] runs. *)
 
 Definition env_id {Γ} : Env Γ Γ := fun T x => reflect T (nvar x).
 

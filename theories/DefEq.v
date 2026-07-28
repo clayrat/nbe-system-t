@@ -4,8 +4,8 @@
     intrinsically typed, the figure's typing premises (e.g. [Γ, x:S ⊢ t : T]) are
     already carried by the term arguments, so each rule keeps only its
     *computational* content. Definitional equality is a [Prop]: it is the
-    specification the normalizer is later proved sound and complete against
-    (M4), never something the normalizer consumes. *)
+    specification the normalizer is later proved sound and complete against,
+    never something the normalizer consumes. *)
 
 From Stdlib Require Import List.
 Import ListNotations.
@@ -121,12 +121,13 @@ Inductive defeq : forall (Γ : cxt) (T : ty), tm Γ T -> tm Γ T -> Prop :=
 
 where "Γ ⊢ t == t' :∈ T" := (defeq Γ T t t').
 
-(** A small hint database so the congruence-heavy derivations below (and the
-    fundamental lemma in M4) can be discharged by [eauto with defeq]. *)
+(** A small hint database so the congruence-heavy derivations below and the
+    fundamental lemma used for soundness can be discharged by [eauto with
+    defeq]. *)
 Create HintDb defeq.
 #[export] Hint Constructors defeq : defeq.
 
-(** ** Sanity derivations (plan.md M3: two or three [Example]s) *)
+(** ** Sanity derivations *)
 
 (** β on the identity: [(λx.x) zero = zero]. [subst1 (tvar vz) tzero] reduces to
     [tzero], so [deq_beta] applies up to conversion. *)

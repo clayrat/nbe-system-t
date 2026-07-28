@@ -9,9 +9,9 @@
         application, an unknown number blocks recursion", which is exactly the
         [napp] and [nrec] constructors.
 
-    Note the neutral recursor [nrec] is fully applied (plan.md §2): its
-    scrutinee is a *neutral* natural, its [z] and [s] arguments are already
-    normal. And note [nne] embeds neutrals into normal forms only at a base type
+    The neutral recursor [nrec] is fully applied: its scrutinee is a *neutral*
+    natural, and its [z] and [s] arguments are already normal. And note [nne]
+    embeds neutrals into normal forms only at a base type
     — a neutral of function (resp. product) type must still be η-expanded
     to a [nlam] (resp. [npair]), which is what makes the normal forms η-long.
     Products follow the same pattern as arrows: at product type a normal form
@@ -77,7 +77,7 @@ with ne_ren {Δ Γ T} (o : ope Δ Γ) (u : ne Γ T) {struct u} : ne Δ T :=
 (** ** Embedding back into terms
 
     Normal forms are terms; this inclusion is what lets us *state* soundness
-    ([Γ ⊢ nf_emb (nf t) = t], M4). It is not used by the normalizer. *)
+    ([Γ ⊢ nf_emb (nf t) = t]). It is not used by the normalizer. *)
 
 Fixpoint nf_emb {Γ T} (v : nf Γ T) {struct v} : tm Γ T :=
   match v with
@@ -101,11 +101,11 @@ with ne_emb {Γ T} (u : ne Γ T) {struct u} : tm Γ T :=
   | nsnd u'         => tsnd (ne_emb u')
   end.
 
-(** ** Functoriality of [nf_ren]/[ne_ren] (M4)
+(** ** Functoriality of [nf_ren]/[ne_ren]
 
-    These make [nf]/[ne] genuine presheaves and are part of the renaming-lemma
-    budget plan.md risk #4 warns about. The combined mutual induction scheme is
-    the clean way to prove a statement about both families at once. The [nlam]
+    These make [nf]/[ne] genuine presheaves and supply the renaming
+    infrastructure used by the metatheory. The combined mutual induction scheme
+    is the clean way to prove a statement about both families at once. The [nlam]
     cases hold because [ope_keep] commutes with [ope_id]/[ope_comp]
     *definitionally* (that is exactly how [ope_id]/[ope_comp] are written), so no
     OPE lemma is needed there; the [nvar] cases use [var_ren_id]/[var_ren_comp]. *)

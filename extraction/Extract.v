@@ -1,4 +1,4 @@
-(** * Extraction of the NbE procedure to OCaml (plan.md M2a)
+(** * Extraction of the NbE procedure to OCaml
 
     The computational core (Model.v: eval, reflect/reify, semrec, norm) is total
     and proof-free, so it extracts to runnable OCaml. This is a standalone
@@ -6,8 +6,8 @@
 
         coqc -Q ../theories NbE Extract.v      (run from the extraction/ dir)
 
-    which writes nbe.ml / nbe.mli here. Later milestones (M3+) only add proofs
-    and never touch the extracted definitions, so this output is stable.
+    which writes nbe.ml / nbe.mli here. The extraction target contains only the
+    computational definitions, so proof-only changes do not affect its output.
 
     Because [sem : ty -> cxt -> Type] is a large elimination (a Fixpoint into
     Type), extraction cannot give semantic values an OCaml type: it sets

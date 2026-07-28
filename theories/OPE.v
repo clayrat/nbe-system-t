@@ -39,10 +39,10 @@ Definition wk {Γ S} : ope (S :: Γ) Γ := ope_drop ope_id.
     Both [ope_comp] and [var_ren] recurse on an OPE and, in the [ope_keep] case,
     must invert a *second* dependent argument ([o2 : ope (S :: Γ0) _], resp.
     [x : var (S :: Γ0) T]) whose context index is known to be a cons. Plain Rocq
-    will not push that index equation into the branches on its own, so we use the
-    convoy pattern (plan.md, "Pitfall" in M1): the inner [match] abstracts over
-    the outer OPE and returns a *function*, with a motive that reconstructs the
-    context from the scrutinee's own index via [hd]/[tl].
+    will not push that index equation into the branches on its own, so we use a
+    convoy pattern: the inner [match] abstracts over the outer OPE and returns a
+    *function*, with a motive that reconstructs the context from the scrutinee's
+    own index via [hd]/[tl].
 
     The [ope_nil] branches of the inner matches are unreachable (the index is a
     cons, never [[]]) but, pleasantly, they are still fillable with a sensible
@@ -102,9 +102,9 @@ Fixpoint var_ren {Δ Γ T} (o : ope Δ Γ) {struct o} : var Γ T -> var Δ T :=
     they are confined to the proof. [Print Assumptions] on everything downstream
     reports "Closed under the global context".
 
-    This principle is the workhorse for the functoriality lemmas of M4
-    ([var_ren]/[nf_ren]/[ne_ren]/[tm_ren] over [ope_comp]), which all need to
-    case on an OPE under a [keep]. *)
+    This principle is the workhorse for the functoriality lemmas showing that
+    [var_ren]/[nf_ren]/[ne_ren]/[tm_ren] respect [ope_comp], all of which need
+    to case on an OPE under a [keep]. *)
 
 Definition base_eq_dec : forall x y : base, {x = y} + {x <> y}.
 Proof. decide equality. Defined.
@@ -139,10 +139,9 @@ Qed.
 
 (** ** OPEs form a category
 
-    Contexts and OPEs are a category: these are the laws that make [sem] (M2) a
-    presheaf and that M4's renaming-functoriality lemmas rest on (plan.md, risk
-    #4: "budget for them up front"). Compare [ope-id-l], [ope-id-r], [ope-assoc]
-    in the Agda OPE library. *)
+    Contexts and OPEs are a category: these laws make [sem] a presheaf and
+    support the renaming-functoriality lemmas throughout the metatheory. Compare
+    [ope-id-l], [ope-id-r], and [ope-assoc] in the Agda OPE library. *)
 
 Lemma ope_comp_id_l : forall {Δ Γ} (o : ope Δ Γ), ope_comp ope_id o = o.
 Proof. induction o; simpl; try rewrite IHo; reflexivity. Qed.
@@ -177,7 +176,7 @@ Proof.
       * intros G2 o''. simpl. rewrite IH. reflexivity.
 Qed.
 
-(** ** Variable case principle and [var_ren] functoriality (M4)
+(** ** Variable case principle and [var_ren] functoriality
 
     [var_cons_case] is to [var] what [ope_cons_case] is to [ope]: the axiom-free
     inversion of a variable out of a cons context, needed in the proofs below

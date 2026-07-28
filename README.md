@@ -58,7 +58,7 @@ Read the files in this order; each is a companion to a part of the chapter.
 | `PER.v` | (see below) | The Kripke **natural PER** `SEq` used for completeness: congruence + a naturality square, PER laws, the sandwich, `semrec_SEq_ren`, and the environment relation `SEnv`. |
 | `Completeness.v` | (see below) | `eval_fund` (fundamental lemma of the PER model), `eval_ren`/`eval_subst` up to `SEq`, `defeq_fund`, and `completeness`. Axiom-free. |
 | `EqDec.v` | — | Decidable equality on `nf`/`ne`/`var` (intrinsically-typed, axiom-free: heterogeneous shape comparison + sigma-style soundness via `inj_pair2_eq_dec`). |
-| `Decide.v` | 2.2, M6 | `defeq_iff_norm`, the decision procedure `defeq_dec`, and worked decision examples. |
+| `Decide.v` | 2.2 | `defeq_iff_norm`, the decision procedure `defeq_dec`, and worked decision examples. |
 
 Roughly 2900 lines of Rocq across these files.
 
@@ -72,20 +72,17 @@ Roughly 2900 lines of Rocq across these files.
    fresh variable as plain `vz` in the context extended by `wk`. Abel credits
    this style to Coquand (his §2.4 survey).
 
-2. **Completeness needs a *natural* PER, and funext does not help.** The original
-   plan followed Abel's split — a funext-based completeness first, an axiom-free
-   PER later. In practice the funext version turns out to be *impossible* for the
-   naive Kripke exponential: the semantic substitution lemma is false as a raw
-   equality (its λ-case recurses under an environment extended by an arbitrary
-   Kripke argument, and arbitrariness breaks it), and functional extensionality
-   does not rescue it. So the relation is unavoidable. `PER.v`'s `SEq` bakes the
+2. **Completeness needs a *natural* PER, and funext does not help.** A tempting
+   route is to prove completeness as a raw semantic equality using functional
+   extensionality. In practice that is impossible for the naive Kripke
+   exponential: the semantic substitution lemma is false as a raw equality (its
+   λ-case recurses under an environment extended by an arbitrary Kripke
+   argument, and arbitrariness breaks it), and functional extensionality does
+   not rescue it. So the relation is unavoidable. `PER.v`'s `SEq` bakes the
    naturality *square* into the arrow clause (a countermodel in its header shows
-   why congruence alone is insufficient for System T's `rec`), and completeness
-   comes out **axiom-free** in one milestone. This is the design that scales to
-   dependent types.
-
-See `PROGRESS.md` for the full milestone log, including this deviation and its
-justification.
+   why congruence alone is insufficient for System T's `rec`), yielding an
+   **axiom-free** completeness proof. This design also scales to dependent
+   types.
 
 ## Running the normalizer as OCaml
 
