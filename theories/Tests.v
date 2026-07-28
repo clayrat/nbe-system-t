@@ -1,4 +1,4 @@
-(** * Smoke tests for the normalizer (plan.md M2 acceptance)
+(** * Smoke tests for the normalizer
 
     Each test first had its [norm] output eyeballed via [Compute], then frozen as
     an [Example ... reflexivity]. These are the regression suite: they run in the
@@ -97,10 +97,9 @@ Proof. reflexivity. Qed.
     [tadd m n] recurses on [n], so the *scrutinee* is the variable in
     [tadd (numeral 2) (tvar vz)] (context [[N]]). Recursion cannot fire, and the
     normal form is a neutral [nrec] blocked on [nvar vz], with [z] and the step
-    function reified underneath. (Note: this differs from plan.md's suggested
-    [add (tvar vz) (numeral 2)], which is *not* stuck under recursion-on-the-
-    second-argument — there the variable is the base value and recursion runs to
-    [suc (suc vz)]. See PROGRESS.md.) *)
+    function reified underneath. Because [tadd] recurses on its second argument,
+    [tadd (tvar vz) (numeral 2)] is not stuck: there the variable is the base
+    value and recursion runs to [suc (suc vz)]. *)
 
 Example stuck_rec :
   norm (tadd (numeral 2) (tvar vz) : tm [tN] tN)
@@ -116,7 +115,7 @@ Example rec_runs :
   = nsuc (nsuc (nne (nvar vz))).
 Proof. reflexivity. Qed.
 
-(** ** Environment renaming under nested binders (plan.md risk #3)
+(** ** Environment renaming under nested binders
 
     [K = λx. λy. x] must not capture: the result reads the *outer* bound
     variable [vs vz], not [vz]. A version of [eval] that captured a stale
