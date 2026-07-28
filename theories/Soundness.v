@@ -39,7 +39,10 @@ Proof.
   - now rewrite H.
   - f_equal; apply H.
   - now rewrite H, H0.
+  - now rewrite H, H0.
   - now rewrite H, H0, H1.
+  - now rewrite H.
+  - now rewrite H.
 Qed.
 Definition nf_emb_natural {Γ T} := proj1 nf_ne_emb_natural Γ T.
 Definition ne_emb_natural {Γ T} := proj2 nf_ne_emb_natural Γ T.
@@ -61,6 +64,9 @@ Fixpoint LR (T : ty) : forall {Γ}, tm Γ T -> sem T Γ -> Prop :=
       fun Γ r f =>
         forall Δ (o : ope Δ Γ) (s : tm Δ A) (a : sem A Δ),
           LR A s a -> LR B (tapp (tm_ren o r) s) (f Δ o a)
+  | A × B =>
+      fun Γ r p =>
+        LR A (tfst r) (fst p) /\ LR B (tsnd r) (snd p)
   end.
 
 (** ** [defeq] is stable under renaming
@@ -75,26 +81,37 @@ Proof.
   - rewrite ren_subst1. apply deq_beta.
   - apply deq_rec_zero.
   - apply deq_rec_suc.
+  - apply deq_fst_pair.
+  - apply deq_snd_pair.
   - rewrite <- tm_ren_comp, ope_comp_keep_wk, <- ope_comp_wk, tm_ren_comp.
     apply deq_eta.
+  - apply deq_pair_eta.
   - apply deq_lam. apply (IHdefeq _ (ope_keep o)).
   - apply deq_app; [ apply IHdefeq1 | apply IHdefeq2 ].
   - apply deq_suc. apply IHdefeq.
   - apply deq_rec; [ apply IHdefeq1 | apply IHdefeq2 | apply IHdefeq3 ].
+  - apply deq_pair; [ apply IHdefeq1 | apply IHdefeq2 ].
+  - apply deq_fst. apply IHdefeq.
+  - apply deq_snd. apply IHdefeq.
   - apply deq_refl.
   - apply deq_sym. apply IHdefeq.
   - eapply deq_trans; [ apply IHdefeq1 | apply IHdefeq2 ].
 Qed.
 
-(** Monotonicity: [LR] survives renaming both sides. No recursion is needed —
-    the Kripke structure of [LR] does the work — so we case on the type. *)
+(** Monotonicity: [LR] survives renaming both sides. At base and arrow type no
+    recursion is needed — the Kripke structure of [LR] does the work; the
+    product case recurses componentwise (renaming a semantic pair is pointwise,
+    so the Kripke quantifier is not there to absorb the OPE). *)
 Lemma LR_mono : forall T {Γ Δ} (o : ope Δ Γ) (t : tm Γ T) (a : sem T Γ),
     LR T t a -> LR T (tm_ren o t) (sem_ren T o a).
 Proof.
-  destruct T as [| A B]; intros Γ Δ o t a H.
+  induction T as [| A IHA B IHB | A IHA B IHB]; intros Γ Δ o t a H.
   - intros Δ' o'. cbn in *. rewrite <- tm_ren_comp, <- semnat_ren_comp. apply H.
   - intros Δ' o' s a' Ha. cbn in *. rewrite <- tm_ren_comp.
     apply (H _ (ope_comp o' o) s a' Ha).
+  - destruct H as [H1 H2]. split.
+    + exact (IHA _ _ o (tfst t) (fst a) H1).
+    + exact (IHB _ _ o (tsnd t) (snd a) H2).
 Qed.
 
 (** [LR] respects definitional equality on the term side (the base case is why
@@ -102,12 +119,15 @@ Qed.
 Lemma LR_conv : forall T {Γ} (t t' : tm Γ T) (a : sem T Γ),
     defeq Γ T t t' -> LR T t' a -> LR T t a.
 Proof.
-  induction T as [| A IHA B IHB]; intros Γ t t' a Hdefeq H.
+  induction T as [| A IHA B IHB | A IHA B IHB]; intros Γ t t' a Hdefeq H.
   - intros Δ o. cbn in *. eapply deq_trans; [ apply (defeq_ren Hdefeq) | apply H ].
   - intros Δ o s a' Ha.
     apply (IHB _ (tapp (tm_ren o t) s) (tapp (tm_ren o t') s)).
     + apply deq_app; [ apply defeq_ren; exact Hdefeq | apply deq_refl ].
     + apply H; exact Ha.
+  - destruct H as [H1 H2]. split.
+    + apply (IHA _ (tfst t) (tfst t')); [ apply deq_fst; exact Hdefeq | exact H1 ].
+    + apply (IHB _ (tsnd t) (tsnd t')); [ apply deq_snd; exact Hdefeq | exact H2 ].
 Qed.
 
 (** ** The sandwich (Abel §2.6): reflection ⊆ [LR] ⊆ reification
@@ -133,7 +153,7 @@ Lemma sandwich : forall T,
      forall Δ (o : ope Δ Γ),
        defeq Δ T (tm_ren o t) (nf_emb (nf_ren o (reify T a)))).
 Proof.
-  induction T as [| A [IHPA IHQA] B [IHPB IHQB]]; split.
+  induction T as [| A [IHPA IHQA] B [IHPB IHQB] | A [IHPA IHQA] B [IHPB IHQB]]; split.
   - (* reflect, base *) intros Γ u' u H Δ o. cbn. apply H.
   - (* reify, base *) intros Γ t a H Δ o. cbn. rewrite reify_nat_natural. apply H.
   - (* reflect, arrow *) intros Γ u' u H Δ o s a Ha. cbn.
@@ -152,6 +172,18 @@ Proof.
                        _ (ope_keep o)) as Hq.
     cbn in Hq. rewrite <- tm_ren_comp, ope_comp_keep_wk in Hq.
     cbn. rewrite <- tm_ren_comp, ope_comp_wk. exact Hq.
+  - (* reflect, product: componentwise, blocking the neutral on a projection *)
+    intros Γ u' u H. cbn. split.
+    + apply (IHPA _ (tfst u') (nfst u)).
+      intros Δ o. cbn. apply deq_fst. apply H.
+    + apply (IHPB _ (tsnd u') (nsnd u)).
+      intros Δ o. cbn. apply deq_snd. apply H.
+  - (* reify, product: surjective pairing, then the component IHs *)
+    intros Γ r p [H1 H2] Δ o. cbn.
+    eapply deq_trans; [ apply deq_sym; apply deq_pair_eta | ].
+    apply deq_pair.
+    + exact (IHQA _ (tfst r) (fst p) H1 Δ o).
+    + exact (IHQB _ (tsnd r) (snd p) H2 Δ o).
 Qed.
 
 Definition LR_reflect T := proj1 (sandwich T).
@@ -245,6 +277,12 @@ Proof.
   - (* tapp *)
     pose proof (IHt1 _ σ ρ Hσ Δ ope_id (subst σ t2) (eval t2 ρ) (IHt2 _ σ ρ Hσ)) as Ha.
     rewrite tm_ren_id in Ha. exact Ha.
+  - (* tpair: each projection is [defeq] to the component, which is related by IH *)
+    cbn. split.
+    + apply (LR_conv _ _ (subst σ t1)); [ apply deq_fst_pair | apply (IHt1 _ σ ρ Hσ) ].
+    + apply (LR_conv _ _ (subst σ t2)); [ apply deq_snd_pair | apply (IHt2 _ σ ρ Hσ) ].
+  - (* tfst *) exact (proj1 (IHt _ σ ρ Hσ)).
+  - (* tsnd *) exact (proj2 (IHt _ σ ρ Hσ)).
 Qed.
 
 (** ** Soundness

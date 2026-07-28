@@ -2,7 +2,7 @@
 
 A small, pedagogically transparent formalization of **Normalization by
 Evaluation (NbE)** for Gödel's System T — simply-typed λ-calculus with natural
-numbers and primitive recursion — following the structure of Chapter 2 of
+numbers, primitive recursion, and binary products — following the structure of Chapter 2 of
 Andreas Abel's habilitation thesis *"Normalization by Evaluation: Dependent
 Types and Impredicativity"*, but replacing his *liftable terms* (§2.5) with a
 **Kripke/presheaf model over order-preserving embeddings (OPEs)**.

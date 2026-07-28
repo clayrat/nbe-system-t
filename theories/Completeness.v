@@ -15,12 +15,14 @@ Open Scope ty_scope.
 Lemma SEq_ren_comp : forall T {Γ Δ Δ'} (o1 : ope Δ Δ') (o2 : ope Δ' Γ) (a a' : sem T Γ),
     SEq T a a' -> SEq T (sem_ren T (ope_comp o1 o2) a) (sem_ren T o1 (sem_ren T o2 a')).
 Proof.
-  induction T as [| A IHA B IHB]; intros Γ Δ Δ' o1 o2 a a' H.
+  induction T as [| A IHA B IHB | A IHA B IHB]; intros Γ Δ Δ' o1 o2 a a' H.
   - cbn in *. rewrite semnat_ren_comp. now rewrite H.
   - intros Δ0 o0 b b' Hb.
     destruct (H Δ0 (ope_comp o0 (ope_comp o1 o2)) b b' Hb) as [Hc Hs]. split.
     + cbn. rewrite !ope_comp_assoc. exact Hc.
     + intros Δ'' o''. cbn. rewrite !ope_comp_assoc. specialize (Hs Δ'' o''). exact Hs.
+  - destruct H as [H1 H2].
+    split; [ exact (IHA _ _ _ o1 o2 _ _ H1) | exact (IHB _ _ _ o1 o2 _ _ H2) ].
 Qed.
 
 Lemma SEnv_refl_l : forall {Δ Γ} (ρ ρ' : Env Δ Γ), SEnv ρ ρ' -> SEnv ρ ρ.
@@ -101,6 +103,19 @@ Proof.
         destruct ((SEq_refl_r _ _ _ H1c) Δ ope_id (eval t2 ρ') (eval t2 ρ')
                     (SEq_refl_r _ _ _ H2c)) as [_ Hsq].
         specialize (Hsq Δ' o). rewrite ope_comp_id_r in Hsq. exact Hsq.
+  - (* tpair: componentwise in both conjuncts *)
+    destruct (IHt1 _ _ _ Hρ) as [H1c H1m]. destruct (IHt2 _ _ _ Hρ) as [H2c H2m].
+    split.
+    + split; [ exact H1c | exact H2c ].
+    + intros Δ' o. split; [ exact (H1m Δ' o) | exact (H2m Δ' o) ].
+  - (* tfst: project both conjuncts of the IH *)
+    destruct (IHt _ _ _ Hρ) as [Hc Hm]. split.
+    + exact (proj1 Hc).
+    + intros Δ' o. exact (proj1 (Hm Δ' o)).
+  - (* tsnd *)
+    destruct (IHt _ _ _ Hρ) as [Hc Hm]. split.
+    + exact (proj2 Hc).
+    + intros Δ' o. exact (proj2 (Hm Δ' o)).
 Qed.
 
 Lemma var_ren_wk : forall {Γ S T} (x : var Γ T), var_ren (wk (S:=S)) x = vs x.
@@ -152,6 +167,9 @@ Proof.
                  (SEnv_ren _ _ _ (SEnv_ext _ _ _ _ (SEnv_ren _ _ _ Hρ) Ha))). }
       exact (proj1 (eval_fund t _ _ HSQ)).
   - cbn. exact (proj1 ((IHt1 _ _ o _ _ Hρ) Δ ope_id _ _ (IHt2 _ _ o _ _ Hρ))).
+  - cbn. split; [ exact (IHt1 _ _ o _ _ Hρ) | exact (IHt2 _ _ o _ _ Hρ) ].
+  - exact (proj1 (IHt _ _ o _ _ Hρ)).
+  - exact (proj2 (IHt _ _ o _ _ Hρ)).
 Qed.
 
 
@@ -222,6 +240,9 @@ Proof.
                  (SEnv_ren _ _ _ (SEnv_ext _ _ _ _ (SEnv_ren _ _ _ Hρ) Ha))). }
       exact (proj1 (eval_fund t _ _ HSQ)).
   - cbn. exact (proj1 ((IHt1 _ _ σ _ _ Hρ) Δ ope_id _ _ (IHt2 _ _ σ _ _ Hρ))).
+  - cbn. split; [ exact (IHt1 _ _ σ _ _ Hρ) | exact (IHt2 _ _ σ _ _ Hρ) ].
+  - exact (proj1 (IHt _ _ σ _ _ Hρ)).
+  - exact (proj2 (IHt _ _ σ _ _ Hρ)).
 Qed.
 
 Lemma SEnv_sym : forall {Δ Γ} (ρ ρ' : Env Δ Γ), SEnv ρ ρ' -> SEnv ρ' ρ.
@@ -241,6 +262,9 @@ Proof.
     + apply (SEq_sym T). exact (eval_subst t (scons s) ρ' ρ' (SEnv_refl_r _ _ Hρ)).
   - (* rec_zero *) exact (proj1 (eval_fund z ρ ρ' Hρ)).
   - (* rec_suc *) exact (proj1 (eval_fund (tapp (tapp s n) (trec z s n)) ρ ρ' Hρ)).
+  - (* fst_pair: [eval (tfst (tpair a b))] is definitionally [eval a] *)
+    exact (proj1 (eval_fund a ρ ρ' Hρ)).
+  - (* snd_pair *) exact (proj1 (eval_fund b ρ ρ' Hρ)).
   - (* eta *) intros Δ0 o a a' Ha.
     assert (Hwk : SEq (S ⇒ T) (eval (tm_ren wk t) (env_ext (env_ren o ρ) a))
                     (eval t (env_ren o ρ))).
@@ -263,6 +287,9 @@ Proof.
       pose proof (proj1 ((Hc Δ0 o) Δ1 o1 (sem_ren _ o1 a') (sem_ren _ o1 a')
                     (SEq_refl_r _ _ _ (SEq_ren _ _ _ _ Ha)))) as Hstep.
       cbn in Hstep. exact Hstep.
+  - (* pair_eta: both sides evaluate to the same pair, componentwise *)
+    destruct (proj1 (eval_fund t ρ ρ' Hρ)) as [H1 H2].
+    split; [ exact H1 | exact H2 ].
   - (* lam *) intros Δ0 o a a' Ha. split.
     + exact (IHdefeq _ (env_ext (env_ren o ρ) a) (env_ext (env_ren o ρ') a')
                (SEnv_ext _ _ _ _ (SEnv_ren _ _ _ Hρ) Ha)).
@@ -287,6 +314,9 @@ Proof.
   - (* suc *) cbn. f_equal. exact (IHdefeq _ ρ ρ' Hρ).
   - (* rec *) cbn. pose proof (IHdefeq3 _ ρ ρ' Hρ) as Hn. cbn in Hn. rewrite Hn.
     apply SEq_semrec; [ exact (IHdefeq1 _ ρ ρ' Hρ) | exact (IHdefeq2 _ ρ ρ' Hρ) ].
+  - (* pair *) split; [ exact (IHdefeq1 _ ρ ρ' Hρ) | exact (IHdefeq2 _ ρ ρ' Hρ) ].
+  - (* fst *) exact (proj1 (IHdefeq _ ρ ρ' Hρ)).
+  - (* snd *) exact (proj2 (IHdefeq _ ρ ρ' Hρ)).
   - (* refl *) exact (proj1 (eval_fund t ρ ρ' Hρ)).
   - (* sym *) apply (SEq_sym T). exact (IHdefeq _ ρ' ρ (SEnv_sym _ _ Hρ)).
   - (* trans *) eapply (SEq_trans T);

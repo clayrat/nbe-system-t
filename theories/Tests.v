@@ -95,3 +95,56 @@ Example idem_stuck :
   norm (nf_emb (norm (tadd (numeral 2) (tvar vz) : tm [tN] tN)))
   = norm (tadd (numeral 2) (tvar vz) : tm [tN] tN).
 Proof. reflexivity. Qed.
+
+(** ** Products *)
+
+(** Projections compute. *)
+Example fst_pair :
+  norm (tfst (tpair (numeral 1) (numeral 2)) : tm [] tN) = nnumeral 1.
+Proof. reflexivity. Qed.
+
+(** η at product type: a pair variable reifies η-long, as a pair of neutral
+    projections — the product counterpart of [eta_shape]. *)
+Example eta_pair_shape :
+  norm (tvar vz : tm [tN × tN] (tN × tN))
+  = npair (nne (nfst (nvar vz))) (nne (nsnd (nvar vz))).
+Proof. reflexivity. Qed.
+
+(** Surjective pairing: [(fst p, snd p)] and [p] share a normal form. *)
+Example eta_pair :
+  norm (tpair (tfst (tvar vz)) (tsnd (tvar vz)) : tm [tN × tN] (tN × tN))
+  = norm (tvar vz : tm [tN × tN] (tN × tN)).
+Proof. reflexivity. Qed.
+
+(** A function inside a pair still η-expands: the second component becomes a
+    λ whose head is the projection, weakened under the binder. *)
+Example eta_mixed :
+  norm (tvar vz : tm [tN × (tN ⇒ tN)] (tN × (tN ⇒ tN)))
+  = npair (nne (nfst (nvar vz)))
+          (nlam (nne (napp (nsnd (nvar (vs vz))) (nne (nvar vz))))).
+Proof. reflexivity. Qed.
+
+(** Predecessor by pair recursion — the classic System T idiom that needs
+    products: the invariant is [rec ... k = (k-1, k)]. Exercises [trec] at a
+    product type (so [semrec], reify/reflect at products, all really run). *)
+Definition tpred {Γ} (n : tm Γ tN) : tm Γ tN :=
+  tfst (trec (tpair tzero tzero)
+             (tlam (tlam (tpair (tsnd (tvar vz)) (tsuc (tsnd (tvar vz))))))
+             n).
+
+Example pred_3 : norm (tpred (numeral 3) : tm [] tN) = nnumeral 2.
+Proof. reflexivity. Qed.
+
+Example pred_0 : norm (tpred (numeral 0) : tm [] tN) = nnumeral 0.
+Proof. reflexivity. Qed.
+
+(** A recursor at product type stuck on a variable scrutinee: the neutral
+    [nrec] carries reified (η-long) [z] and [s], and the projection of the
+    whole thing is a neutral [nfst]. *)
+Example stuck_pred :
+  norm (tpred (tvar vz) : tm [tN] tN)
+  = nne (nfst (nrec (npair nzero nzero)
+                    (nlam (nlam (npair (nne (nsnd (nvar vz)))
+                                       (nsuc (nne (nsnd (nvar vz)))))))
+                    (nvar vz))).
+Proof. reflexivity. Qed.

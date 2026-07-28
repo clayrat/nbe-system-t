@@ -13,6 +13,7 @@
 
        VNat  for values at base type      (was [sem tN Γ])
        VFun  for values at function type  (was [sem (A⇒B) Γ])
+       VPair for values at product type   (was [sem (A×B) Γ])
 
    No type index to erase-and-recover, so no [Obj.magic]. The price is visible
    below as the [assert false] branches: facts the Coq dependent type proved
@@ -32,7 +33,7 @@
 
 (* ===== Syntax ===== *)
 
-type ty = TN | Tarr of ty * ty
+type ty = TN | Tarr of ty * ty | Tprod of ty * ty
 type var = Vz | Vs of var
 
 type tm =
@@ -42,6 +43,9 @@ type tm =
   | Tvar of var
   | Tlam of tm
   | Tapp of tm * tm
+  | Tpair of tm * tm
+  | Tfst of tm
+  | Tsnd of tm
 
 (* ===== Order-preserving embeddings (contexts erased to lengths of the list) === *)
 
@@ -70,24 +74,29 @@ let rec var_ren (o : ope) (x : var) : var =
 
 (* ===== Normal / neutral forms ===== *)
 
-type nf = Nzero | Nsuc of nf | Nne of ne | Nlam of nf
+type nf = Nzero | Nsuc of nf | Nne of ne | Nlam of nf | Npair of nf * nf
 and ne = Nvar of var | Napp of ne * nf | Nrec of nf * nf * ne
+       | Nfst of ne | Nsnd of ne
 
 let rec nf_ren (o : ope) : nf -> nf = function
   | Nzero -> Nzero
   | Nsuc v -> Nsuc (nf_ren o v)
   | Nne u -> Nne (ne_ren o u)
   | Nlam v -> Nlam (nf_ren (Ope_keep o) v)
+  | Npair (v1, v2) -> Npair (nf_ren o v1, nf_ren o v2)
 and ne_ren (o : ope) : ne -> ne = function
   | Nvar x -> Nvar (var_ren o x)
   | Napp (u, v) -> Napp (ne_ren o u, nf_ren o v)
   | Nrec (z, s, u) -> Nrec (nf_ren o z, nf_ren o s, ne_ren o u)
+  | Nfst u -> Nfst (ne_ren o u)
+  | Nsnd u -> Nsnd (ne_ren o u)
 
 (* ===== The model: one variant [value] in place of the computed [sem] ===== *)
 
 type value =
   | VNat of snat
   | VFun of (ctx -> ope -> value -> value)   (* Kripke: forall Δ, ope Δ Γ -> … *)
+  | VPair of value * value
 and snat = SZero | SSuc of snat | SNe of ne
 
 let rec snat_ren (o : ope) : snat -> snat = function
@@ -97,9 +106,10 @@ let rec snat_ren (o : ope) : snat -> snat = function
 
 (* sem_ren dispatches on the *value*, not the type — so, unlike the Coq
    [sem_ren], it needs no type argument. *)
-let sem_ren (o : ope) : value -> value = function
+let rec sem_ren (o : ope) : value -> value = function
   | VNat n -> VNat (snat_ren o n)
   | VFun f -> VFun (fun d o' a -> f d (ope_comp o' o) a)
+  | VPair (a, b) -> VPair (sem_ren o a, sem_ren o b)
 
 let rec reify_nat : snat -> nf = function
   | SZero -> Nzero
@@ -112,12 +122,14 @@ let rec reflect (t : ty) (u : ne) : value =
   | TN -> VNat (SNe u)
   | Tarr (a, b) ->
     VFun (fun _d o arg -> reflect b (Napp (ne_ren o u, reify a _d arg)))
+  | Tprod (a, b) -> VPair (reflect a (Nfst u), reflect b (Nsnd u))
 
 and reify (t : ty) (g : ctx) (v : value) : nf =
   match t, v with
   | TN, VNat n -> reify_nat n
   | Tarr (a, b), VFun f ->
     Nlam (reify b (a :: g) (f (a :: g) (wk g) (reflect a (Nvar Vz))))
+  | Tprod (a, b), VPair (x, y) -> Npair (reify a g x, reify b g y)
   | _ -> assert false          (* Coq: value shape matches type by construction *)
 
 (* ===== Environments (a list of values, de Bruijn indexed) ===== *)
@@ -162,6 +174,11 @@ let rec eval (g : ctx) (env : env) (t : tm) : value =
     (match eval g env r with
      | VFun f -> f g (ope_id g) (eval g env u)
      | _ -> assert false)
+  | Tpair (a, b) -> VPair (eval g env a, eval g env b)
+  | Tfst t' ->
+    (match eval g env t' with VPair (x, _) -> x | _ -> assert false)
+  | Tsnd t' ->
+    (match eval g env t' with VPair (_, y) -> y | _ -> assert false)
 
 (* Reflected identity environment: variable i ↦ reflect (nth i g) (Nvar i). *)
 let env_id (g : ctx) : env =
@@ -174,6 +191,14 @@ let norm (g : ctx) (t : ty) (tm : tm) : nf = reify t g (eval g (env_id g) tm)
 
 let rec numeral n = if n = 0 then Tzero else Tsuc (numeral (n - 1))
 let tadd m n = Trec (TN, m, Tlam (Tlam (Tsuc (Tvar Vz))), n)
+
+(* Predecessor by pair recursion (invariant: rec ... k = (k-1, k)); the motive
+   is the product type. Mirrors [tpred] in theories/Tests.v. *)
+let tpred n =
+  Tfst (Trec (Tprod (TN, TN),
+              Tpair (Tzero, Tzero),
+              Tlam (Tlam (Tpair (Tsnd (Tvar Vz), Tsuc (Tsnd (Tvar Vz))))),
+              n))
 
 let rec var_idx = function Vz -> 0 | Vs y -> 1 + var_idx y
 let rec pp_nf n =
@@ -188,10 +213,13 @@ let rec pp_nf n =
      | other -> Printf.sprintf "%d + %s" k (pp_nf other))
   | Nne u -> pp_ne u
   | Nlam v -> "\206\187. " ^ pp_nf v
+  | Npair (v1, v2) -> "(" ^ pp_nf v1 ^ ", " ^ pp_nf v2 ^ ")"
 and pp_ne = function
   | Nvar x -> "#" ^ string_of_int (var_idx x)
   | Napp (u, v) -> "(" ^ pp_ne u ^ " " ^ pp_nf v ^ ")"
   | Nrec (z, s, u) -> Printf.sprintf "rec(%s, %s, %s)" (pp_nf z) (pp_nf s) (pp_ne u)
+  | Nfst u -> "fst " ^ pp_ne u
+  | Nsnd u -> "snd " ^ pp_ne u
 
 let () =
   let show name g t tm = Printf.printf "  %-10s ~> %s\n" name (pp_nf (norm g t tm)) in
@@ -201,4 +229,7 @@ let () =
   show "\206\187x. f x" [ Tarr (TN, TN) ] (Tarr (TN, TN))
     (Tlam (Tapp (Tvar (Vs Vz), Tvar Vz)));
   show "f" [ Tarr (TN, TN) ] (Tarr (TN, TN)) (Tvar Vz);
-  show "K" [] (Tarr (TN, Tarr (TN, TN))) (Tlam (Tlam (Tvar (Vs Vz))))
+  show "K" [] (Tarr (TN, Tarr (TN, TN))) (Tlam (Tlam (Tvar (Vs Vz))));
+  show "pred 3" [] TN (tpred (numeral 3));
+  show "pred x" [ TN ] TN (tpred (Tvar Vz));
+  show "p" [ Tprod (TN, TN) ] (Tprod (TN, TN)) (Tvar Vz)

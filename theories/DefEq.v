@@ -32,6 +32,13 @@ Inductive defeq : forall (Γ : cxt) (T : ty), tm Γ T -> tm Γ T -> Prop :=
 | deq_rec_suc : forall {Γ T} (z : tm Γ T) (s : tm Γ (tN ⇒ T ⇒ T)) (n : tm Γ tN),
     Γ ⊢ trec z s (tsuc n) == tapp (tapp s n) (trec z s n) :∈ T
 
+(* fst (a, b) = a and snd (a, b) = b. *)
+| deq_fst_pair : forall {Γ S T} (a : tm Γ S) (b : tm Γ T),
+    Γ ⊢ tfst (tpair a b) == a :∈ S
+
+| deq_snd_pair : forall {Γ S T} (a : tm Γ S) (b : tm Γ T),
+    Γ ⊢ tsnd (tpair a b) == b :∈ T
+
 (** *** Function extensionality (η) — Fig. 2.2, middle block
 
     λx. t x = t. The bound [t] must be weakened under the new binder before it is
@@ -39,6 +46,11 @@ Inductive defeq : forall (Γ : cxt) (T : ty), tm Γ T -> tm Γ T -> Prop :=
     reason Subst.v exists. *)
 | deq_eta : forall {Γ S T} (t : tm Γ (S ⇒ T)),
     Γ ⊢ tlam (tapp (tm_ren wk t) (tvar vz)) == t :∈ (S ⇒ T)
+
+(** η at product type is surjective pairing: (fst t, snd t) = t. Unlike the
+    function case there is no binder, so no weakening is needed. *)
+| deq_pair_eta : forall {Γ S T} (t : tm Γ (S × T)),
+    Γ ⊢ tpair (tfst t) (tsnd t) == t :∈ (S × T)
 
 (** *** Compatibility (congruence) — Fig. 2.2, bottom block
 
@@ -66,6 +78,19 @@ Inductive defeq : forall (Γ : cxt) (T : ty), tm Γ T -> tm Γ T -> Prop :=
     Γ ⊢ s == s' :∈ (tN ⇒ T ⇒ T) ->
     Γ ⊢ n == n' :∈ tN ->
     Γ ⊢ trec z s n == trec z' s' n' :∈ T
+
+| deq_pair : forall {Γ S T} (a a' : tm Γ S) (b b' : tm Γ T),
+    Γ ⊢ a == a' :∈ S ->
+    Γ ⊢ b == b' :∈ T ->
+    Γ ⊢ tpair a b == tpair a' b' :∈ (S × T)
+
+| deq_fst : forall {Γ S T} (t t' : tm Γ (S × T)),
+    Γ ⊢ t == t' :∈ (S × T) ->
+    Γ ⊢ tfst t == tfst t' :∈ S
+
+| deq_snd : forall {Γ S T} (t t' : tm Γ (S × T)),
+    Γ ⊢ t == t' :∈ (S × T) ->
+    Γ ⊢ tsnd t == tsnd t' :∈ T
 
 (** *** Equivalence — reflexivity, symmetry, transitivity *)
 

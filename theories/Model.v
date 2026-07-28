@@ -50,6 +50,7 @@ Fixpoint sem (T : ty) (Γ : cxt) : Type :=
   match T with
   | tN     => SemNat Γ
   | A ⇒ B  => forall Δ, ope Δ Γ -> sem A Δ -> sem B Δ
+  | A × B  => (sem A Γ * sem B Γ)%type
   end.
 
 (** ** Renaming of semantic values along OPEs
@@ -57,9 +58,9 @@ Fixpoint sem (T : ty) (Γ : cxt) : Type :=
     This is what makes each [sem T] a presheaf. On [SemNat] we rename the
     embedded neutral; at function type we simply *precompose* the stored OPE with
     the incoming one — a Kripke function already carries its own renaming, so
-    transporting it is composition, not a traversal. Note [sem_ren] does not
-    recurse on itself: the base case is [semnat_ren], the arrow case is
-    [ope_comp]. *)
+    transporting it is composition, not a traversal. At product type it is
+    componentwise (the product of presheaves is pointwise), the one case where
+    [sem_ren] recurses on itself. *)
 
 Fixpoint semnat_ren {Δ Γ} (o : ope Δ Γ) (n : SemNat Γ) : SemNat Δ :=
   match n with
@@ -68,10 +69,11 @@ Fixpoint semnat_ren {Δ Γ} (o : ope Δ Γ) (n : SemNat Γ) : SemNat Δ :=
   | SNe u    => SNe (ne_ren o u)
   end.
 
-Definition sem_ren (T : ty) {Δ Γ} (o : ope Δ Γ) : sem T Γ -> sem T Δ :=
+Fixpoint sem_ren (T : ty) {Δ Γ} (o : ope Δ Γ) : sem T Γ -> sem T Δ :=
   match T return sem T Γ -> sem T Δ with
   | tN     => semnat_ren o
   | A ⇒ B  => fun f => fun Δ' (o' : ope Δ' Δ) a => f Δ' (ope_comp o' o) a
+  | A × B  => fun p => (sem_ren A o (fst p), sem_ren B o (snd p))
   end.
 
 (** ** Reflection and reification (Abel §2.3, the [↑]/[↓] pair)
@@ -101,12 +103,14 @@ Fixpoint reflect (T : ty) {Γ} (u : ne Γ T) {struct T} : sem T Γ :=
   | tN     => fun u => SNe u
   | A ⇒ B  => fun u => fun Δ (o : ope Δ Γ) a =>
                 reflect B (napp (ne_ren o u) (reify A a))
+  | A × B  => fun u => (reflect A (nfst u), reflect B (nsnd u))
   end u
 
 with reify (T : ty) {Γ} (v : sem T Γ) {struct T} : nf Γ T :=
   match T as T0 return sem T0 Γ -> nf Γ T0 with
   | tN     => fun v => reify_nat v
   | A ⇒ B  => fun v => nlam (reify B (v (A :: Γ) wk (reflect A (nvar vz))))
+  | A × B  => fun v => npair (reify A (fst v)) (reify B (snd v))
   end v.
 
 (** ** Environments
@@ -162,6 +166,9 @@ Fixpoint eval {Γ T Δ} (t : tm Γ T) (ρ : Env Δ Γ) {struct t} : sem T Δ :=
   | tvar x     => fun ρ => ρ _ x
   | tlam t'    => fun ρ => fun Δ' o a => eval t' (env_ext (env_ren o ρ) a)
   | tapp r u   => fun ρ => (eval r ρ) Δ ope_id (eval u ρ)
+  | tpair a b  => fun ρ => (eval a ρ, eval b ρ)
+  | tfst t'    => fun ρ => fst (eval t' ρ)
+  | tsnd t'    => fun ρ => snd (eval t' ρ)
   end ρ.
 
 (** ** The normalizer

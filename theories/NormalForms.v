@@ -12,8 +12,10 @@
     Note the neutral recursor [nrec] is fully applied (plan.md §2): its
     scrutinee is a *neutral* natural, its [z] and [s] arguments are already
     normal. And note [nne] embeds neutrals into normal forms only at base type
-    [tN] — a neutral of function type must still be η-expanded, which is what
-    makes the normal forms η-long. *)
+    [tN] — a neutral of function (resp. product) type must still be η-expanded
+    to a [nlam] (resp. [npair]), which is what makes the normal forms η-long.
+    Products follow the same pattern as arrows: at product type a normal form
+    is a pair, and an unknown pair blocks projection ([nfst]/[nsnd]). *)
 
 From Stdlib Require Import List.
 Import ListNotations.
@@ -24,11 +26,14 @@ Inductive nf : cxt -> ty -> Type :=
 | nsuc  : forall {Γ}, nf Γ tN -> nf Γ tN
 | nne   : forall {Γ}, ne Γ tN -> nf Γ tN
 | nlam  : forall {Γ S T}, nf (S :: Γ) T -> nf Γ (S ⇒ T)
+| npair : forall {Γ S T}, nf Γ S -> nf Γ T -> nf Γ (S × T)
 
 with ne : cxt -> ty -> Type :=
 | nvar  : forall {Γ T}, var Γ T -> ne Γ T
 | napp  : forall {Γ S T}, ne Γ (S ⇒ T) -> nf Γ S -> ne Γ T
-| nrec  : forall {Γ T}, nf Γ T -> nf Γ (tN ⇒ T ⇒ T) -> ne Γ tN -> ne Γ T.
+| nrec  : forall {Γ T}, nf Γ T -> nf Γ (tN ⇒ T ⇒ T) -> ne Γ tN -> ne Γ T
+| nfst  : forall {Γ S T}, ne Γ (S × T) -> ne Γ S
+| nsnd  : forall {Γ S T}, ne Γ (S × T) -> ne Γ T.
 
 (** ** Renaming along OPEs
 
@@ -44,6 +49,7 @@ Fixpoint nf_ren {Δ Γ T} (o : ope Δ Γ) (v : nf Γ T) {struct v} : nf Δ T :=
   | nsuc v'  => fun o => nsuc (nf_ren o v')
   | nne u    => fun o => nne (ne_ren o u)
   | nlam v'  => fun o => nlam (nf_ren (ope_keep o) v')
+  | npair v1 v2 => fun o => npair (nf_ren o v1) (nf_ren o v2)
   end o
 
 with ne_ren {Δ Γ T} (o : ope Δ Γ) (u : ne Γ T) {struct u} : ne Δ T :=
@@ -51,6 +57,8 @@ with ne_ren {Δ Γ T} (o : ope Δ Γ) (u : ne Γ T) {struct u} : ne Δ T :=
   | nvar x        => fun o => nvar (var_ren o x)
   | napp u' v     => fun o => napp (ne_ren o u') (nf_ren o v)
   | nrec vz' vs' u' => fun o => nrec (nf_ren o vz') (nf_ren o vs') (ne_ren o u')
+  | nfst u'       => fun o => nfst (ne_ren o u')
+  | nsnd u'       => fun o => nsnd (ne_ren o u')
   end o.
 
 (** Going under the binder in [nlam] uses [ope_keep], which is the OPE
@@ -69,6 +77,7 @@ Fixpoint nf_emb {Γ T} (v : nf Γ T) {struct v} : tm Γ T :=
   | nsuc v' => tsuc (nf_emb v')
   | nne u   => ne_emb u
   | nlam v' => tlam (nf_emb v')
+  | npair v1 v2 => tpair (nf_emb v1) (nf_emb v2)
   end
 
 with ne_emb {Γ T} (u : ne Γ T) {struct u} : tm Γ T :=
@@ -76,6 +85,8 @@ with ne_emb {Γ T} (u : ne Γ T) {struct u} : tm Γ T :=
   | nvar x          => tvar x
   | napp u' v       => tapp (ne_emb u') (nf_emb v)
   | nrec vz' vs' u' => trec (nf_emb vz') (nf_emb vs') (ne_emb u')
+  | nfst u'         => tfst (ne_emb u')
+  | nsnd u'         => tsnd (ne_emb u')
   end.
 
 (** ** Functoriality of [nf_ren]/[ne_ren] (M4)
@@ -99,9 +110,12 @@ Proof.
   - now rewrite H.
   - now rewrite H.
   - simpl in *; now rewrite H.
+  - now rewrite H, H0.
   - now rewrite var_ren_id.
   - now rewrite H, H0.
   - now rewrite H, H0, H1.
+  - now rewrite H.
+  - now rewrite H.
 Qed.
 
 Lemma nf_ne_ren_comp :
@@ -114,9 +128,12 @@ Proof.
   - now rewrite H.
   - now rewrite H.
   - rewrite <- H; reflexivity.
+  - now rewrite H, H0.
   - now rewrite var_ren_comp.
   - now rewrite H, H0.
   - now rewrite H, H0, H1.
+  - now rewrite H.
+  - now rewrite H.
 Qed.
 
 (** Named projections, for readable [rewrite]s downstream. *)

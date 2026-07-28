@@ -21,7 +21,9 @@ From Stdlib Require Import List. Import ListNotations.
 From NbE Require Import Syntax OPE NormalForms Model Subst DefEq.
 Open Scope ty_scope.
 
-(* Natural PER: congruence AND the naturality square at arrows. *)
+(* Natural PER: congruence AND the naturality square at arrows. At products it
+   is componentwise — [sem_ren] on a pair is pointwise, so naturality there
+   follows from the components' and no extra square clause is needed. *)
 Fixpoint SEq (T : ty) : forall {Γ}, sem T Γ -> sem T Γ -> Prop :=
   match T as T0 return forall Γ, sem T0 Γ -> sem T0 Γ -> Prop with
   | tN => fun _ n n' => n = n'
@@ -31,24 +33,27 @@ Fixpoint SEq (T : ty) : forall {Γ}, sem T Γ -> sem T Γ -> Prop :=
         /\ forall Δ' (o' : ope Δ' Δ),
              SEq B (sem_ren B o' (f Δ o a))
                    (f' Δ' (ope_comp o' o) (sem_ren A o' a'))
+  | A × B => fun Γ p p' =>
+      SEq A (fst p) (fst p') /\ SEq B (snd p) (snd p')
   end.
 
 (* (2) sem_ren preserves SEq. No PER laws used, so item (1) may use this. *)
 Lemma SEq_ren : forall T {Γ Δ} (o : ope Δ Γ) (a a' : sem T Γ),
     SEq T a a' -> SEq T (sem_ren T o a) (sem_ren T o a').
 Proof.
-  induction T as [| A IHA B IHB]; intros Γ Δ o a a' H.
+  induction T as [| A IHA B IHB | A IHA B IHB]; intros Γ Δ o a a' H.
   - cbn in *. now rewrite H.
   - intros Δ0 o0 b b' Hb.
     destruct (H Δ0 (ope_comp o0 o) b b' Hb) as [Hc Hs]. split.
     + cbn. exact Hc.
     + intros Δ' o'. cbn. rewrite ope_comp_assoc. apply Hs.
+  - destruct H as [H1 H2]. split; [ exact (IHA _ _ o _ _ H1) | exact (IHB _ _ o _ _ H2) ].
 Qed.
 
 Lemma SEq_ren_id : forall T {Γ} (a a' : sem T Γ),
     SEq T a a' -> SEq T (sem_ren T ope_id a) a'.
 Proof.
-  destruct T as [| A B]; intros Γ a a' H.
+  induction T as [| A IHA B IHB | A IHA B IHB]; intros Γ a a' H.
   - cbn in *. now rewrite semnat_ren_id.
   - intros Δ o b b' Hb.
     destruct (H Δ (ope_comp o ope_id) b b' Hb) as [Hc Hs].
@@ -56,6 +61,7 @@ Proof.
     + cbn. rewrite ope_comp_id_r. rewrite ope_comp_id_r in Hc. exact Hc.
     + intros Δ' o'. cbn. rewrite ope_comp_id_r. specialize (Hs Δ' o').
       rewrite ope_comp_id_r in Hs. exact Hs.
+  - destruct H as [H1 H2]. split; [ exact (IHA _ _ _ H1) | exact (IHB _ _ _ H2) ].
 Qed.
 
 (* (1) PER laws: symmetry and transitivity, mutual induction on the type. *)
@@ -63,7 +69,7 @@ Lemma SEq_PER : forall T,
   (forall Γ (a a' : sem T Γ), SEq T a a' -> SEq T a' a) /\
   (forall Γ (a a' a'' : sem T Γ), SEq T a a' -> SEq T a' a'' -> SEq T a a'').
 Proof.
-  induction T as [| A [symA transA] B [symB transB]].
+  induction T as [| A [symA transA] B [symB transB] | A [symA transA] B [symB transB]].
   - split; intros Γ; cbn; [ congruence | intros a a' a''; congruence ].
   - assert (refllA : forall Γ (a a' : sem A Γ), SEq A a a' -> SEq A a a).
     { intros G x y Hxy. apply (transA _ _ _ _ Hxy (symA _ _ _ Hxy)). }
@@ -97,6 +103,10 @@ Proof.
         { apply (proj2 (H1 Δ o a a' Ha)). }
         { apply (proj1 (H2 Δ' (ope_comp o' o) (sem_ren A o' a') (sem_ren A o' a')
                           (SEq_ren A o' _ _ (reflrA _ _ _ Ha)))). }
+  - split.
+    + intros Γ a a' [H1 H2]. split; [ apply symA; exact H1 | apply symB; exact H2 ].
+    + intros Γ a a' a'' [H1 H2] [H1' H2'].
+      split; [ exact (transA _ _ _ _ H1 H1') | exact (transB _ _ _ _ H2 H2') ].
 Qed.
 
 Definition SEq_sym T := proj1 (SEq_PER T).
@@ -115,7 +125,8 @@ Lemma sandwich : forall T,
   /\ (forall Γ Δ (o : ope Δ Γ) (a : sem T Γ),
         SEq T a a -> nf_ren o (reify T a) = reify T (sem_ren T o a)).
 Proof.
-  induction T as [| A [iA [iiA [iiiA ivA]]] B [iB [iiB [iiiB ivB]]]].
+  induction T as [| A [iA [iiA [iiiA ivA]]] B [iB [iiB [iiiB ivB]]]
+                  | A [iA [iiA [iiiA ivA]]] B [iB [iiB [iiiB ivB]]]].
   - split; [| split; [| split ]].
     + intros Γ u u' E. cbn. now rewrite E.
     + intros Γ Δ o u. reflexivity.
@@ -152,6 +163,18 @@ Proof.
       eapply (SEq_trans B); [ exact Hsq | ].
       apply (proj1 (H (A::Δ) (ope_drop o) (sem_ren A (ope_keep o) (reflect A (nvar vz)))
                         (reflect A (nvar vz)) (iiA _ _ (ope_keep o) (nvar vz)))).
+  - (* product: all four components are componentwise *)
+    split; [| split; [| split ]].
+    + (* (i) reflect_SEq *)
+      intros Γ u u' E; subst u'. cbn.
+      split; [ apply iA; reflexivity | apply iB; reflexivity ].
+    + (* (ii) reflect_natural *)
+      intros Γ Δ o u. cbn.
+      split; [ apply (iiA _ _ o (nfst u)) | apply (iiB _ _ o (nsnd u)) ].
+    + (* (iii) reify_SEq *)
+      intros Γ a a' [H1 H2]. cbn. f_equal; [ now apply iiiA | now apply iiiB ].
+    + (* (iv) reify_natural *)
+      intros Γ Δ o a [H1 H2]. cbn. f_equal; [ now apply ivA | now apply ivB ].
 Qed.
 
 Definition reflect_SEq T := proj1 (sandwich T).

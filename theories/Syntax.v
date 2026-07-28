@@ -14,12 +14,14 @@ Import ListNotations.
 (** ** Types and contexts *)
 
 Inductive ty : Type :=
-| tN   : ty
-| tarr : ty -> ty -> ty.
+| tN    : ty
+| tarr  : ty -> ty -> ty
+| tprod : ty -> ty -> ty.
 
-(* The one notation we allow ourselves; [S ⇒ T] is Abel's [S → T]. *)
+(* [S ⇒ T] is Abel's [S → T]; [S × T] is the product. [×] binds tighter. *)
 Declare Scope ty_scope.
 Infix "⇒" := tarr (at level 60, right associativity) : ty_scope.
+Infix "×" := tprod (at level 55, right associativity) : ty_scope.
 Open Scope ty_scope.
 
 (** A context is a list of types: the de Bruijn index of a variable is its
@@ -57,7 +59,10 @@ Inductive tm : cxt -> ty -> Type :=
 | trec  : forall {Γ T}, tm Γ T -> tm Γ (tN ⇒ T ⇒ T) -> tm Γ tN -> tm Γ T
 | tvar  : forall {Γ T}, var Γ T -> tm Γ T
 | tlam  : forall {Γ S T}, tm (S :: Γ) T -> tm Γ (S ⇒ T)
-| tapp  : forall {Γ S T}, tm Γ (S ⇒ T) -> tm Γ S -> tm Γ T.
+| tapp  : forall {Γ S T}, tm Γ (S ⇒ T) -> tm Γ S -> tm Γ T
+| tpair : forall {Γ S T}, tm Γ S -> tm Γ T -> tm Γ (S × T)
+| tfst  : forall {Γ S T}, tm Γ (S × T) -> tm Γ S
+| tsnd  : forall {Γ S T}, tm Γ (S × T) -> tm Γ T.
 
 (** ** Running examples
 

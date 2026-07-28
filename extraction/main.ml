@@ -29,6 +29,7 @@ let rec pp_nf (n : nf) : string =
      | other -> Printf.sprintf "%d + %s" k (pp_nf other))
   | Nne (_, u) -> pp_ne u
   | Nlam (_, _, _, v) -> "λ. " ^ pp_nf v
+  | Npair (_, _, _, v1, v2) -> "(" ^ pp_nf v1 ^ ", " ^ pp_nf v2 ^ ")"
 
 and pp_ne (u : ne) : string =
   match u with
@@ -36,6 +37,8 @@ and pp_ne (u : ne) : string =
   | Napp (_, _, _, u, v) -> "(" ^ pp_ne u ^ " " ^ pp_nf v ^ ")"
   | Nrec (_, _, z, s, u) ->
     Printf.sprintf "rec(%s, %s, %s)" (pp_nf z) (pp_nf s) (pp_ne u)
+  | Nfst (_, _, _, u) -> "fst " ^ pp_ne u
+  | Nsnd (_, _, _, u) -> "snd " ^ pp_ne u
 
 let () =
   let show name nf expected =
@@ -48,4 +51,6 @@ let () =
   show "\206\187x. f x" nf_eta "\206\187. (#1 #0)";
   show "f" nf_f "\206\187. (#1 #0)  [= eta above]";
   show "2 + x" nf_stuck "rec(2, ..., #0)  [stuck]";
-  show "K" nf_K "\206\187. \206\187. #1"
+  show "K" nf_K "\206\187. \206\187. #1";
+  show "pred 3" nf_pred "2";
+  show "p" nf_spair "(fst #0, snd #0)  [eta at pair type]"

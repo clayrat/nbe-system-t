@@ -33,6 +33,9 @@ Fixpoint tm_ren {Δ Γ T} (o : ope Δ Γ) (t : tm Γ T) {struct t} : tm Δ T :=
   | tvar x     => fun o => tvar (var_ren o x)
   | tlam b     => fun o => tlam (tm_ren (ope_keep o) b)
   | tapp r s   => fun o => tapp (tm_ren o r) (tm_ren o s)
+  | tpair a b  => fun o => tpair (tm_ren o a) (tm_ren o b)
+  | tfst t'    => fun o => tfst (tm_ren o t')
+  | tsnd t'    => fun o => tsnd (tm_ren o t')
   end o.
 
 (** ** Parallel substitutions
@@ -62,6 +65,9 @@ Fixpoint subst {Δ Γ T} (σ : sub Δ Γ) (t : tm Γ T) {struct t} : tm Δ T :=
   | tvar x     => fun σ => σ _ x
   | tlam b     => fun σ => tlam (subst (sub_lift σ) b)
   | tapp r s   => fun σ => tapp (subst σ r) (subst σ s)
+  | tpair a b  => fun σ => tpair (subst σ a) (subst σ b)
+  | tfst t'    => fun σ => tfst (subst σ t')
+  | tsnd t'    => fun σ => tsnd (subst σ t')
   end σ.
 
 (** ** Single substitution [t[s/x]]
@@ -101,6 +107,9 @@ Proof.
   - now rewrite var_ren_id.
   - exact (f_equal tlam IHt).
   - now rewrite IHt1, IHt2.
+  - now rewrite IHt1, IHt2.
+  - now rewrite IHt.
+  - now rewrite IHt.
 Qed.
 
 Lemma tm_ren_comp :
@@ -113,6 +122,9 @@ Proof.
   - now rewrite var_ren_comp.
   - exact (f_equal tlam (IHt _ _ (ope_keep o1) (ope_keep o2))).
   - now rewrite IHt1, IHt2.
+  - now rewrite IHt1, IHt2.
+  - now rewrite IHt.
+  - now rewrite IHt.
 Qed.
 
 (** The single substitution [scons s] (send [vz] to [s], keep the rest) and its
@@ -155,6 +167,9 @@ Proof.
   - now rewrite H.
   - rewrite (IHt _ (sub_lift σ) (sub_lift τ)); [reflexivity | now apply sub_lift_ext].
   - now rewrite (IHt1 _ _ _ H), (IHt2 _ _ _ H).
+  - now rewrite (IHt1 _ _ _ H), (IHt2 _ _ _ H).
+  - now rewrite (IHt _ _ _ H).
+  - now rewrite (IHt _ _ _ H).
 Qed.
 
 (** Substituting by the identity (variables-to-themselves) is the identity. The
@@ -171,6 +186,9 @@ Proof.
         [ reflexivity | intros U y; cbn; now rewrite var_ren_id ]. }
     exact IHt.
   - now rewrite IHt1, IHt2.
+  - now rewrite IHt1, IHt2.
+  - now rewrite IHt.
+  - now rewrite IHt.
 Qed.
 
 (** Renaming is the substitution by variables, [sren o]. *)
@@ -193,6 +211,9 @@ Proof.
   - now rewrite IHt1, IHt2, IHt3.
   - rewrite IHt. f_equal. apply subst_ext. intros. now rewrite sub_lift_sren.
   - now rewrite IHt1, IHt2.
+  - now rewrite IHt1, IHt2.
+  - now rewrite IHt.
+  - now rewrite IHt.
 Qed.
 
 (** The four fusion laws. [subst_ren]/[ren_subst] push a renaming through a
@@ -207,6 +228,9 @@ Proof.
   - rewrite IHt. f_equal. apply subst_ext.
     refine (var_cons_case _ _ _ _ _); [reflexivity | intros U y; reflexivity].
   - now rewrite IHt1, IHt2.
+  - now rewrite IHt1, IHt2.
+  - now rewrite IHt.
+  - now rewrite IHt.
 Qed.
 
 Lemma ren_subst : forall {Γ T} (t : tm Γ T) {Δ Δ'} (σ : sub Δ' Γ) (o : ope Δ Δ'),
@@ -221,6 +245,9 @@ Proof.
     + intros U y. simpl. unfold sub_lift; simpl.
       rewrite <- !tm_ren_comp. now rewrite ope_comp_keep_wk, ope_comp_wk.
   - now rewrite IHt1, IHt2.
+  - now rewrite IHt1, IHt2.
+  - now rewrite IHt.
+  - now rewrite IHt.
 Qed.
 
 Lemma subst_subst : forall {Γ T} (t : tm Γ T) {Δ Δ'} (τ : sub Δ' Γ) (σ : sub Δ Δ'),
@@ -235,6 +262,9 @@ Proof.
     + intros U y. simpl. rewrite subst_ren, ren_subst. apply subst_ext.
       intros U0 z. simpl. now rewrite var_ren_id.
   - now rewrite IHt1, IHt2.
+  - now rewrite IHt1, IHt2.
+  - now rewrite IHt.
+  - now rewrite IHt.
 Qed.
 
 (** The two consequences soundness actually consumes:

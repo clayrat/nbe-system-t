@@ -43,3 +43,9 @@ Example decide_eta :
   defeq [tN ⇒ tN] (tN ⇒ tN)
     (tlam (tapp (tvar (vs vz)) (tvar vz))) (tvar vz).
 Proof. apply defeq_iff_norm. reflexivity. Qed.
+
+(** Surjective pairing, decided by normalization. *)
+Example decide_pair_eta :
+  defeq [tN × tN] (tN × tN)
+    (tpair (tfst (tvar vz)) (tsnd (tvar vz))) (tvar vz).
+Proof. apply defeq_iff_norm. reflexivity. Qed.
