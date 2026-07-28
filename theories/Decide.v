@@ -11,16 +11,16 @@
 
     give the two directions below.
 
-    A full [Decidable (defeq Γ T t t')] instance needs decidable equality on
-    [nf]/[ne]. That is intrinsically-typed dependent decidable equality (a
-    no-confusion + UIP development on [var]/[nf]/[ne]); plain [decide equality]
-    fails on the indexed families. It is separable from the metatheory and is
-    left as noted in PROGRESS.md — [defeq_iff_norm] already reduces the question
-    to a comparison of two computable normal forms. *)
+    The full decision procedure [defeq_dec] closes the loop: EqDec.v supplies
+    decidable equality on [nf] (the intrinsically-typed dependent decidable
+    equality that plain [decide equality] cannot produce), and composing it
+    with [defeq_iff_norm] decides the judgment outright. Its decision path is
+    [norm] plus a boolean comparison of normal forms, so it *computes*: the
+    examples below are discharged by [reflexivity]. *)
 
 From Stdlib Require Import List.
 Import ListNotations.
-From NbE Require Import Syntax OPE NormalForms Model DefEq Soundness Completeness.
+From NbE Require Import Syntax OPE NormalForms EqDec Model DefEq Soundness Completeness.
 Open Scope ty_scope.
 
 Theorem defeq_iff_norm : forall {Γ T} (t t' : tm Γ T),
@@ -61,3 +61,55 @@ Example unit_no_eta :
 Proof.
   intro H. apply completeness in H. discriminate H.
 Qed.
+
+Example decide_if_true :
+  defeq [] tN (tif ttrue (numeral 1) (numeral 2)) (numeral 1).
+Proof. apply defeq_iff_norm. reflexivity. Qed.
+
+Example bool_no_eta :
+  ~ defeq [tBool] tBool (tvar vz) ttrue.
+Proof.
+  intro H. apply completeness in H. discriminate H.
+Qed.
+
+(** The sharper no-η witness: intensional Bool does not validate
+    [if b then true else false = b] — the left side normalizes to a neutral
+    [nif] and the right to a bare neutral variable. *)
+Example bool_no_eta' :
+  ~ defeq [tBool] tBool (tif (tvar vz) ttrue tfalse) (tvar vz).
+Proof.
+  intro H. apply completeness in H. discriminate H.
+Qed.
+
+(** ** The decision procedure
+
+    Normalize both sides, compare the normal forms with [nf_eq_dec] (EqDec.v),
+    and transport the verdict through [defeq_iff_norm]. Everything on the
+    decision path — [norm], [nf_eqb], the [sumbool] dispatch — is a transparent
+    program, so the decider runs inside Coq. *)
+Definition defeq_dec {Γ T} (t t' : tm Γ T) :
+    { defeq Γ T t t' } + { ~ defeq Γ T t t' }.
+Proof.
+  destruct (nf_eq_dec (norm t) (norm t')) as [ e | ne ].
+  - left. apply defeq_iff_norm. exact e.
+  - right. intro H. exact (ne (completeness t t' H)).
+Defined.
+
+(** The decider computes: kernel reduction alone reaches the verdict. *)
+Example defeq_dec_runs_yes :
+  (if defeq_dec (tadd (numeral 2) (numeral 2) : tm [] tN) (numeral 4)
+   then true else false) = true.
+Proof. reflexivity. Qed.
+
+Example defeq_dec_runs_no :
+  (if defeq_dec (tvar vz : tm [tBool] tBool) ttrue
+   then true else false) = false.
+Proof. reflexivity. Qed.
+
+(** An η-instance decided positively at higher type, where the two sides are
+    syntactically very different terms. *)
+Example defeq_dec_runs_eta :
+  (if defeq_dec (tlam (tapp (tvar (vs vz)) (tvar vz)) : tm [tN ⇒ tN] (tN ⇒ tN))
+                (tvar vz)
+   then true else false) = true.
+Proof. reflexivity. Qed.

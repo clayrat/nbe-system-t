@@ -25,6 +25,8 @@ Inductive nf : cxt -> ty -> Type :=
 | nzero : forall {Γ}, nf Γ tN
 | nsuc  : forall {Γ}, nf Γ tN -> nf Γ tN
 | nunit : forall {Γ}, nf Γ tUnit
+| ntrue : forall {Γ}, nf Γ tBool
+| nfalse : forall {Γ}, nf Γ tBool
 | nne   : forall {Γ b}, ne Γ (tbase b) -> nf Γ (tbase b)
 | nlam  : forall {Γ S T}, nf (S :: Γ) T -> nf Γ (S ⇒ T)
 | npair : forall {Γ S T}, nf Γ S -> nf Γ T -> nf Γ (S × T)
@@ -33,6 +35,7 @@ with ne : cxt -> ty -> Type :=
 | nvar  : forall {Γ T}, var Γ T -> ne Γ T
 | napp  : forall {Γ S T}, ne Γ (S ⇒ T) -> nf Γ S -> ne Γ T
 | nrec  : forall {Γ T}, nf Γ T -> nf Γ (tN ⇒ T ⇒ T) -> ne Γ tN -> ne Γ T
+| nif   : forall {Γ T}, nf Γ T -> nf Γ T -> ne Γ tBool -> ne Γ T
 | nfst  : forall {Γ S T}, ne Γ (S × T) -> ne Γ S
 | nsnd  : forall {Γ S T}, ne Γ (S × T) -> ne Γ T.
 
@@ -49,6 +52,8 @@ Fixpoint nf_ren {Δ Γ T} (o : ope Δ Γ) (v : nf Γ T) {struct v} : nf Δ T :=
   | nzero    => fun _ => nzero
   | nsuc v'  => fun o => nsuc (nf_ren o v')
   | nunit    => fun _ => nunit
+  | ntrue    => fun _ => ntrue
+  | nfalse   => fun _ => nfalse
   | nne u    => fun o => nne (ne_ren o u)
   | nlam v'  => fun o => nlam (nf_ren (ope_keep o) v')
   | npair v1 v2 => fun o => npair (nf_ren o v1) (nf_ren o v2)
@@ -59,6 +64,7 @@ with ne_ren {Δ Γ T} (o : ope Δ Γ) (u : ne Γ T) {struct u} : ne Δ T :=
   | nvar x        => fun o => nvar (var_ren o x)
   | napp u' v     => fun o => napp (ne_ren o u') (nf_ren o v)
   | nrec vz' vs' u' => fun o => nrec (nf_ren o vz') (nf_ren o vs') (ne_ren o u')
+  | nif vt vf u'  => fun o => nif (nf_ren o vt) (nf_ren o vf) (ne_ren o u')
   | nfst u'       => fun o => nfst (ne_ren o u')
   | nsnd u'       => fun o => nsnd (ne_ren o u')
   end o.
@@ -78,6 +84,8 @@ Fixpoint nf_emb {Γ T} (v : nf Γ T) {struct v} : tm Γ T :=
   | nzero   => tzero
   | nsuc v' => tsuc (nf_emb v')
   | nunit   => tunit
+  | ntrue   => ttrue
+  | nfalse  => tfalse
   | nne u   => ne_emb u
   | nlam v' => tlam (nf_emb v')
   | npair v1 v2 => tpair (nf_emb v1) (nf_emb v2)
@@ -88,6 +96,7 @@ with ne_emb {Γ T} (u : ne Γ T) {struct u} : tm Γ T :=
   | nvar x          => tvar x
   | napp u' v       => tapp (ne_emb u') (nf_emb v)
   | nrec vz' vs' u' => trec (nf_emb vz') (nf_emb vs') (ne_emb u')
+  | nif vt vf u'    => tif (ne_emb u') (nf_emb vt) (nf_emb vf)
   | nfst u'         => tfst (ne_emb u')
   | nsnd u'         => tsnd (ne_emb u')
   end.
@@ -126,7 +135,9 @@ Proof.
   - apply Hz.
   - apply Hs. exact (@nf_nat_ind_internal P Hz Hs Hne Γ tN n).
   - exact I.
-  - destruct b; [ apply Hne | exact I ].
+  - exact I.
+  - exact I.
+  - destruct b; [ apply Hne | exact I | exact I ].
   - exact I.
   - exact I.
 Defined.
@@ -139,6 +150,38 @@ Definition nf_nat_ind
     Γ (n : nf Γ tN) : P Γ n :=
   nf_nat_ind_internal P Hz Hs Hne n.
 
+(** The Bool counterpart of [nf_nat_ind]. It exposes [true], [false], and a
+    neutral Bool as the only possible normal forms at [tBool]. *)
+Fixpoint nf_bool_ind_internal
+    (P : forall Γ, nf Γ tBool -> Prop)
+    (Ht : forall Γ, P Γ ntrue)
+    (Hf : forall Γ, P Γ nfalse)
+    (Hne : forall Γ (u : ne Γ tBool), P Γ (nne u))
+    {Γ U} (n : nf Γ U) {struct n} :
+    match U as U0 return nf Γ U0 -> Prop with
+    | tbase bBool => fun n0 => P Γ n0
+    | _ => fun _ => True
+    end n.
+Proof.
+  destruct n.
+  - exact I.
+  - exact I.
+  - exact I.
+  - apply Ht.
+  - apply Hf.
+  - destruct b; [ exact I | exact I | apply Hne ].
+  - exact I.
+  - exact I.
+Defined.
+
+Definition nf_bool_ind
+    (P : forall Γ, nf Γ tBool -> Prop)
+    (Ht : forall Γ, P Γ ntrue)
+    (Hf : forall Γ, P Γ nfalse)
+    (Hne : forall Γ (u : ne Γ tBool), P Γ (nne u))
+    Γ (n : nf Γ tBool) : P Γ n :=
+  nf_bool_ind_internal P Ht Hf Hne n.
+
 Lemma nf_ne_ren_id :
   (forall Γ T (v : nf Γ T), nf_ren ope_id v = v) /\
   (forall Γ T (u : ne Γ T), ne_ren ope_id u = u).
@@ -150,6 +193,7 @@ Proof.
   - now rewrite H, H0.
   - now rewrite var_ren_id.
   - now rewrite H, H0.
+  - now rewrite H, H0, H1.
   - now rewrite H, H0, H1.
   - now rewrite H.
   - now rewrite H.
@@ -168,6 +212,7 @@ Proof.
   - now rewrite H, H0.
   - now rewrite var_ren_comp.
   - now rewrite H, H0.
+  - now rewrite H, H0, H1.
   - now rewrite H, H0, H1.
   - now rewrite H.
   - now rewrite H.

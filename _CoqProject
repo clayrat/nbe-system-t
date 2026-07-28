@@ -3,6 +3,7 @@
 theories/Syntax.v
 theories/OPE.v
 theories/NormalForms.v
+theories/EqDec.v
 theories/Model.v
 theories/Tests.v
 theories/Subst.v

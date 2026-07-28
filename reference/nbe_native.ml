@@ -23,10 +23,11 @@
    branches — is the whole story. Everything else mirrors theories/Model.v.
 
    Note what run-time data survives and what does not. Contexts are just natural
-   number lengths, which is all [ope_id]/[wk] use. Types survive at [Trec] (its
-   motive, needed when recursion gets stuck), at [Tvar] (so the identity
-   environment can reflect a free variable at the right type without retaining
-   a typed context), and in [reify]/[reflect] (NbE is type-directed). The
+   number lengths, which is all [ope_id]/[wk] use. Types survive at [Trec] and
+   [Tif] (their result types are needed when elimination gets stuck), at [Tvar]
+   (so the identity environment can reflect a free variable at the right type
+   without retaining a typed context), and in [reify]/[reflect] (NbE is
+   type-directed). The
    extracted code's context/type indices on every [Nsuc]/[Napp]/… node are gone;
    the hand-written version stores only the annotations it actually uses.
 
@@ -34,7 +35,7 @@
 
 (* ===== Syntax ===== *)
 
-type ty = TN | TUnit | Tarr of ty * ty | Tprod of ty * ty
+type ty = TN | TUnit | TBool | Tarr of ty * ty | Tprod of ty * ty
 type var = Vz | Vs of var
 
 type tm =
@@ -42,6 +43,9 @@ type tm =
   | Tsuc of tm
   | Trec of ty * tm * tm * tm      (* motive type, z, s, scrutinee *)
   | Tunit
+  | Ttrue
+  | Tfalse
+  | Tif of ty * tm * tm * tm       (* result type, condition, branches *)
   | Tvar of ty * var
   | Tlam of tm
   | Tapp of tm * tm
@@ -76,14 +80,18 @@ let rec var_ren (o : ope) (x : var) : var =
 
 (* ===== Normal / neutral forms ===== *)
 
-type nf = Nzero | Nsuc of nf | Nunit | Nne of ne | Nlam of nf | Npair of nf * nf
+type nf =
+  | Nzero | Nsuc of nf | Nunit | Ntrue | Nfalse
+  | Nne of ne | Nlam of nf | Npair of nf * nf
 and ne = Nvar of var | Napp of ne * nf | Nrec of nf * nf * ne
-       | Nfst of ne | Nsnd of ne
+       | Nif of nf * nf * ne | Nfst of ne | Nsnd of ne
 
 let rec nf_ren (o : ope) : nf -> nf = function
   | Nzero -> Nzero
   | Nsuc v -> Nsuc (nf_ren o v)
   | Nunit -> Nunit
+  | Ntrue -> Ntrue
+  | Nfalse -> Nfalse
   | Nne u -> Nne (ne_ren o u)
   | Nlam v -> Nlam (nf_ren (Ope_keep o) v)
   | Npair (v1, v2) -> Npair (nf_ren o v1, nf_ren o v2)
@@ -91,6 +99,7 @@ and ne_ren (o : ope) : ne -> ne = function
   | Nvar x -> Nvar (var_ren o x)
   | Napp (u, v) -> Napp (ne_ren o u, nf_ren o v)
   | Nrec (z, s, u) -> Nrec (nf_ren o z, nf_ren o s, ne_ren o u)
+  | Nif (t, f, u) -> Nif (nf_ren o t, nf_ren o f, ne_ren o u)
   | Nfst u -> Nfst (ne_ren o u)
   | Nsnd u -> Nsnd (ne_ren o u)
 
@@ -111,14 +120,14 @@ let rec sem_ren (o : ope) : value -> value = function
 (* reflect needs no context; reify needs it to form [wk] under a binder. *)
 let rec reflect (t : ty) (u : ne) : value =
   match t with
-  | TN | TUnit -> VBase (Nne u)
+  | TN | TUnit | TBool -> VBase (Nne u)
   | Tarr (a, b) ->
     VFun (fun _d o arg -> reflect b (Napp (ne_ren o u, reify a _d arg)))
   | Tprod (a, b) -> VPair (reflect a (Nfst u), reflect b (Nsnd u))
 
 and reify (t : ty) (g : ctx) (v : value) : nf =
   match t, v with
-  | (TN | TUnit), VBase n -> n
+  | (TN | TUnit | TBool), VBase n -> n
   | Tarr (a, b), VFun f ->
     Nlam (reify b (g + 1) (f (g + 1) (wk g) (reflect a (Nvar Vz))))
   | Tprod (a, b), VPair (x, y) -> Npair (reify a g x, reify b g y)
@@ -148,10 +157,17 @@ let rec semrec (t : ty) (g : ctx) (z : value) (s : value) (n : nf) : value =
      | _ -> assert false)
   | Nne u ->
     reflect t (Nrec (reify t g z, reify (Tarr (TN, Tarr (t, t))) g s, u))
-  | Nunit | Nlam _ | Npair _ -> assert false
+  | Nunit | Ntrue | Nfalse | Nlam _ | Npair _ -> assert false
 
-(* [eval] recurses on the term rather than on a typing derivation. [Trec] carries
-   its motive and [Tvar] carries the variable type needed for environment lookup.
+let semif (t : ty) (g : ctx) (c : nf) (vt : value) (vf : value) : value =
+  match c with
+  | Ntrue -> vt
+  | Nfalse -> vf
+  | Nne u -> reflect t (Nif (reify t g vt, reify t g vf, u))
+  | Nzero | Nsuc _ | Nunit | Nlam _ | Npair _ -> assert false
+
+(* [eval] recurses on the term rather than on a typing derivation. [Trec]/[Tif]
+   carry result types and [Tvar] carries the type needed for environment lookup.
    [g] is only the target-context length used to build identity/weakening OPEs. *)
 let rec eval (g : ctx) (env : env) (t : tm) : value =
   match t with
@@ -162,6 +178,12 @@ let rec eval (g : ctx) (env : env) (t : tm) : value =
      | VBase nn -> semrec ty g (eval g env z) (eval g env s) nn
      | _ -> assert false)
   | Tunit -> VBase Nunit
+  | Ttrue -> VBase Ntrue
+  | Tfalse -> VBase Nfalse
+  | Tif (ty, c, t, f) ->
+    (match eval g env c with
+     | VBase b -> semif ty g b (eval g env t) (eval g env f)
+     | _ -> assert false)
   | Tvar (ty, x) -> env ty x
   | Tlam t' -> VFun (fun d o arg -> eval d (env_ext (env_ren o env) arg) t')
   | Tapp (r, u) ->
@@ -185,7 +207,7 @@ let env_id : env = fun t x -> reflect t (Nvar x)
    hit [assert false] here instead.) To restore loud failure, walk the term and
    check [var_idx x < g] for every free [Tvar] before evaluating — deliberately
    NOT done, to keep the reference minimal and its unchecked-input policy
-   uniform: [g], the [Tvar]/[Trec] type annotations, and term well-typedness
+   uniform: [g], the [Tvar]/[Trec]/[Tif] type annotations, and term well-typedness
    are all equally trusted, and a scope check alone would guard only one of
    them. *)
 let norm (g : ctx) (t : ty) (tm : tm) : nf = reify t g (eval g env_id tm)
@@ -219,6 +241,8 @@ let rec pp_nf n =
      | Nne u -> Printf.sprintf "%d + %s" k (pp_ne u)
      | other -> Printf.sprintf "%d + %s" k (pp_nf other))
   | Nunit -> "tt"
+  | Ntrue -> "true"
+  | Nfalse -> "false"
   | Nne u -> pp_ne u
   | Nlam v -> "\206\187. " ^ pp_nf v
   | Npair (v1, v2) -> "(" ^ pp_nf v1 ^ ", " ^ pp_nf v2 ^ ")"
@@ -226,6 +250,7 @@ and pp_ne = function
   | Nvar x -> "#" ^ string_of_int (var_idx x)
   | Napp (u, v) -> "(" ^ pp_ne u ^ " " ^ pp_nf v ^ ")"
   | Nrec (z, s, u) -> Printf.sprintf "rec(%s, %s, %s)" (pp_nf z) (pp_nf s) (pp_ne u)
+  | Nif (t, f, u) -> Printf.sprintf "if %s then %s else %s" (pp_ne u) (pp_nf t) (pp_nf f)
   | Nfst u -> "fst " ^ pp_ne u
   | Nsnd u -> "snd " ^ pp_ne u
 
@@ -243,4 +268,8 @@ let () =
   show "pred x" 1 TN (tpred (Tvar (TN, Vz)));
   show "p" 1 (Tprod (TN, TN)) (Tvar (Tprod (TN, TN), Vz));
   show "tt" 0 TUnit Tunit;
-  show "u" 1 TUnit (Tvar (TUnit, Vz))
+  show "u" 1 TUnit (Tvar (TUnit, Vz));
+  show "true" 0 TBool Ttrue;
+  show "b" 1 TBool (Tvar (TBool, Vz));
+  show "if true" 0 TN (Tif (TN, Ttrue, numeral 1, numeral 2));
+  show "if b" 1 TN (Tif (TN, Tvar (TBool, Vz), numeral 1, numeral 2))

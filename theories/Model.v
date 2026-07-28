@@ -136,11 +136,13 @@ Fixpoint semrec_internal {T Γ U} (n : nf Γ U) {struct n} : semrec_motive T U �
   | nzero => fun z _ => z
   | @nsuc G n' => fun z s => s G ope_id n' G ope_id (semrec_internal n' z s)
   | nunit => tt
+  | ntrue => tt
+  | nfalse => tt
   | @nne G b u =>
       (match b as b0 return ne G (tbase b0) -> semrec_motive T (tbase b0) G with
        | bNat  => fun u0 z s =>
            reflect T (nrec (reify T z) (reify (tN ⇒ T ⇒ T) s) u0)
-       | bUnit => fun _ => tt
+       | _ => fun _ => tt
        end) u
   | nlam _ => tt
   | npair _ _ => tt
@@ -149,6 +151,37 @@ Fixpoint semrec_internal {T Γ U} (n : nf Γ U) {struct n} : semrec_motive T U �
 Definition semrec {T Γ} (z : sem T Γ) (s : sem (tN ⇒ T ⇒ T) Γ)
                   (n : nf Γ tN) : sem T Γ :=
   semrec_internal n z s.
+
+(** ** Semantic Bool elimination
+
+    Like [semrec_internal], this is a transparent indexed traversal with a
+    meaningful motive only at Bool. A known constructor selects its branch; a
+    neutral condition produces a neutral [nif] carrying reified branches. *)
+Definition semif_motive (T U : ty) (G : cxt) : Type :=
+  match U with
+  | tbase bBool => sem T G -> sem T G -> sem T G
+  | _ => unit
+  end.
+
+Definition semif_internal {T Γ U} (c : nf Γ U) : semif_motive T U Γ :=
+  match c in nf G U0 return semif_motive T U0 G with
+  | nzero => tt
+  | nsuc _ => tt
+  | nunit => tt
+  | ntrue => fun vt _ => vt
+  | nfalse => fun _ vf => vf
+  | @nne G b u =>
+      (match b as b0 return ne G (tbase b0) -> semif_motive T (tbase b0) G with
+       | bBool => fun u0 vt vf =>
+           reflect T (nif (reify T vt) (reify T vf) u0)
+       | _ => fun _ => tt
+       end) u
+  | nlam _ => tt
+  | npair _ _ => tt
+  end.
+
+Definition semif {T Γ} (c : nf Γ tBool) (vt vf : sem T Γ) : sem T Γ :=
+  semif_internal c vt vf.
 
 (** ** Evaluation (Abel §2.1's [[[t]]ρ], now producing NbE values)
 
@@ -164,6 +197,9 @@ Fixpoint eval {Γ T Δ} (t : tm Γ T) (ρ : Env Δ Γ) {struct t} : sem T Δ :=
   | tsuc t'    => fun ρ => nsuc (eval t' ρ)
   | trec z s n => fun ρ => semrec (eval z ρ) (eval s ρ) (eval n ρ)
   | tunit      => fun _ => nunit
+  | ttrue      => fun _ => ntrue
+  | tfalse     => fun _ => nfalse
+  | tif c t f  => fun ρ => semif (eval c ρ) (eval t ρ) (eval f ρ)
   | tvar x     => fun ρ => ρ _ x
   | tlam t'    => fun ρ => fun Δ' o a => eval t' (env_ext (env_ren o ρ) a)
   | tapp r u   => fun ρ => (eval r ρ) Δ ope_id (eval u ρ)

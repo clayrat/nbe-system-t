@@ -56,6 +56,20 @@ Proof.
       * exact (SEq_refl_r _ _ _ Hz1).
       * exact (SEq_refl_r _ _ _ Hs1).
   - split; [ reflexivity | intros; reflexivity ].
+  - split; [ reflexivity | intros; reflexivity ].
+  - split; [ reflexivity | intros; reflexivity ].
+  - destruct (IHt1 _ _ _ Hρ) as [Hc Hcm].
+    destruct (IHt2 _ _ _ Hρ) as [Ht Htm].
+    destruct (IHt3 _ _ _ Hρ) as [Hf Hfm].
+    split.
+    + cbn. cbn in Hc. rewrite Hc. apply SEq_semif; assumption.
+    + intros Δ' o. cbn.
+      specialize (Hcm Δ' o). cbn in Hcm. rewrite Hcm.
+      apply (semif_SEq_ren o _ _ (eval t2 ρ') (eval t3 ρ') (eval t1 ρ')).
+      * exact (Htm Δ' o).
+      * exact (Hfm Δ' o).
+      * exact (SEq_refl_r _ _ _ Ht).
+      * exact (SEq_refl_r _ _ _ Hf).
   - split; [ apply Hρ | intros Δ' o; apply SEq_ren; apply Hρ ].
   - split.
     + intros Δ0 o a a' Ha. split.
@@ -143,6 +157,10 @@ Proof.
   - cbn. pose proof (IHt3 _ _ o _ _ Hρ) as Hn3. cbn in Hn3. rewrite Hn3.
     apply SEq_semrec; [ exact (IHt1 _ _ o _ _ Hρ) | exact (IHt2 _ _ o _ _ Hρ) ].
   - reflexivity.
+  - reflexivity.
+  - reflexivity.
+  - cbn. pose proof (IHt1 _ _ o _ _ Hρ) as Hc. cbn in Hc. rewrite Hc.
+    apply SEq_semif; [ exact (IHt2 _ _ o _ _ Hρ) | exact (IHt3 _ _ o _ _ Hρ) ].
   - cbn. apply Hρ.
   - intros Δ0 oo a a' Ha. split.
     + eapply (SEq_trans T).
@@ -197,6 +215,10 @@ Proof.
   - cbn. pose proof (IHt3 _ _ σ _ _ Hρ) as Hn3. cbn in Hn3. rewrite Hn3.
     apply SEq_semrec; [ exact (IHt1 _ _ σ _ _ Hρ) | exact (IHt2 _ _ σ _ _ Hρ) ].
   - reflexivity.
+  - reflexivity.
+  - reflexivity.
+  - cbn. pose proof (IHt1 _ _ σ _ _ Hρ) as Hc. cbn in Hc. rewrite Hc.
+    apply SEq_semif; [ exact (IHt2 _ _ σ _ _ Hρ) | exact (IHt3 _ _ σ _ _ Hρ) ].
   - cbn. exact (proj1 (eval_fund _ ρ ρ' Hρ)).
   - intros Δ0 oo a a' Ha.
     assert (BR : SEnv (fun U x => eval (sub_lift σ U x) (env_ext (env_ren oo ρ') a'))
@@ -265,6 +287,8 @@ Proof.
     + apply (SEq_sym T). exact (eval_subst t (scons s) ρ' ρ' (SEnv_refl_r _ _ Hρ)).
   - (* rec_zero *) exact (proj1 (eval_fund z ρ ρ' Hρ)).
   - (* rec_suc *) exact (proj1 (eval_fund (tapp (tapp s n) (trec z s n)) ρ ρ' Hρ)).
+  - (* if_true *) exact (proj1 (eval_fund t ρ ρ' Hρ)).
+  - (* if_false *) exact (proj1 (eval_fund f ρ ρ' Hρ)).
   - (* fst_pair: [eval (tfst (tpair a b))] is definitionally [eval a] *)
     exact (proj1 (eval_fund a ρ ρ' Hρ)).
   - (* snd_pair *) exact (proj1 (eval_fund b ρ ρ' Hρ)).
@@ -317,6 +341,8 @@ Proof.
   - (* suc *) cbn. f_equal. exact (IHdefeq _ ρ ρ' Hρ).
   - (* rec *) cbn. pose proof (IHdefeq3 _ ρ ρ' Hρ) as Hn. cbn in Hn. rewrite Hn.
     apply SEq_semrec; [ exact (IHdefeq1 _ ρ ρ' Hρ) | exact (IHdefeq2 _ ρ ρ' Hρ) ].
+  - (* if *) cbn. pose proof (IHdefeq1 _ ρ ρ' Hρ) as Hc. cbn in Hc. rewrite Hc.
+    apply SEq_semif; [ exact (IHdefeq2 _ ρ ρ' Hρ) | exact (IHdefeq3 _ ρ ρ' Hρ) ].
   - (* pair *) split; [ exact (IHdefeq1 _ ρ ρ' Hρ) | exact (IHdefeq2 _ ρ ρ' Hρ) ].
   - (* fst *) exact (proj1 (IHdefeq _ ρ ρ' Hρ)).
   - (* snd *) exact (proj2 (IHdefeq _ ρ ρ' Hρ)).

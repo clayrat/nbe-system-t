@@ -31,6 +31,9 @@ Fixpoint tm_ren {Δ Γ T} (o : ope Δ Γ) (t : tm Γ T) {struct t} : tm Δ T :=
   | tsuc n     => fun o => tsuc (tm_ren o n)
   | trec z s n => fun o => trec (tm_ren o z) (tm_ren o s) (tm_ren o n)
   | tunit      => fun _ => tunit
+  | ttrue      => fun _ => ttrue
+  | tfalse     => fun _ => tfalse
+  | tif c t f  => fun o => tif (tm_ren o c) (tm_ren o t) (tm_ren o f)
   | tvar x     => fun o => tvar (var_ren o x)
   | tlam b     => fun o => tlam (tm_ren (ope_keep o) b)
   | tapp r s   => fun o => tapp (tm_ren o r) (tm_ren o s)
@@ -64,6 +67,9 @@ Fixpoint subst {Δ Γ T} (σ : sub Δ Γ) (t : tm Γ T) {struct t} : tm Δ T :=
   | tsuc n     => fun σ => tsuc (subst σ n)
   | trec z s n => fun σ => trec (subst σ z) (subst σ s) (subst σ n)
   | tunit      => fun _ => tunit
+  | ttrue      => fun _ => ttrue
+  | tfalse     => fun _ => tfalse
+  | tif c t f  => fun σ => tif (subst σ c) (subst σ t) (subst σ f)
   | tvar x     => fun σ => σ _ x
   | tlam b     => fun σ => tlam (subst (sub_lift σ) b)
   | tapp r s   => fun σ => tapp (subst σ r) (subst σ s)
@@ -107,6 +113,9 @@ Proof.
   - now rewrite IHt.
   - now rewrite IHt1, IHt2, IHt3.
   - reflexivity.
+  - reflexivity.
+  - reflexivity.
+  - now rewrite IHt1, IHt2, IHt3.
   - now rewrite var_ren_id.
   - exact (f_equal tlam IHt).
   - now rewrite IHt1, IHt2.
@@ -121,6 +130,7 @@ Lemma tm_ren_comp :
 Proof.
   intros Γ T t; induction t; intros; simpl; try reflexivity.
   - now rewrite IHt.
+  - now rewrite IHt1, IHt2, IHt3.
   - now rewrite IHt1, IHt2, IHt3.
   - now rewrite var_ren_comp.
   - exact (f_equal tlam (IHt _ _ (ope_keep o1) (ope_keep o2))).
@@ -167,6 +177,7 @@ Proof.
   intros Γ T t; induction t; intros Δ σ τ H; simpl; try reflexivity.
   - now rewrite (IHt _ _ _ H).
   - now rewrite (IHt1 _ _ _ H), (IHt2 _ _ _ H), (IHt3 _ _ _ H).
+  - now rewrite (IHt1 _ _ _ H), (IHt2 _ _ _ H), (IHt3 _ _ _ H).
   - now rewrite H.
   - rewrite (IHt _ (sub_lift σ) (sub_lift τ)); [reflexivity | now apply sub_lift_ext].
   - now rewrite (IHt1 _ _ _ H), (IHt2 _ _ _ H).
@@ -183,6 +194,7 @@ Lemma subst_id : forall {Γ T} (t : tm Γ T), subst (fun U (x : var Γ U) => tva
 Proof.
   intros Γ T t; induction t; simpl; try reflexivity.
   - now rewrite IHt.
+  - now rewrite IHt1, IHt2, IHt3.
   - now rewrite IHt1, IHt2, IHt3.
   - f_equal. transitivity (subst (fun U (x : var _ U) => tvar x) t).
     { apply subst_ext. refine (var_cons_case _ _ _ _ _);
@@ -212,6 +224,7 @@ Proof.
   intros Γ T t; induction t; intros Δ o; simpl; try reflexivity.
   - now rewrite IHt.
   - now rewrite IHt1, IHt2, IHt3.
+  - now rewrite IHt1, IHt2, IHt3.
   - rewrite IHt. f_equal. apply subst_ext. intros. now rewrite sub_lift_sren.
   - now rewrite IHt1, IHt2.
   - now rewrite IHt1, IHt2.
@@ -228,6 +241,7 @@ Proof.
   intros Γ T t; induction t; intros Δ Δ' o σ; simpl; try reflexivity.
   - now rewrite IHt.
   - now rewrite IHt1, IHt2, IHt3.
+  - now rewrite IHt1, IHt2, IHt3.
   - rewrite IHt. f_equal. apply subst_ext.
     refine (var_cons_case _ _ _ _ _); [reflexivity | intros U y; reflexivity].
   - now rewrite IHt1, IHt2.
@@ -241,6 +255,7 @@ Lemma ren_subst : forall {Γ T} (t : tm Γ T) {Δ Δ'} (σ : sub Δ' Γ) (o : op
 Proof.
   intros Γ T t; induction t; intros Δ Δ' σ o; simpl; try reflexivity.
   - now rewrite IHt.
+  - now rewrite IHt1, IHt2, IHt3.
   - now rewrite IHt1, IHt2, IHt3.
   - rewrite IHt. f_equal. apply subst_ext.
     refine (var_cons_case _ _ _ _ _).
@@ -258,6 +273,7 @@ Lemma subst_subst : forall {Γ T} (t : tm Γ T) {Δ Δ'} (τ : sub Δ' Γ) (σ :
 Proof.
   intros Γ T t; induction t; intros Δ Δ' τ σ; simpl; try reflexivity.
   - now rewrite IHt.
+  - now rewrite IHt1, IHt2, IHt3.
   - now rewrite IHt1, IHt2, IHt3.
   - rewrite IHt. f_equal. apply subst_ext.
     refine (var_cons_case _ _ _ _ _).

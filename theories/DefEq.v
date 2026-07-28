@@ -32,6 +32,13 @@ Inductive defeq : forall (Γ : cxt) (T : ty), tm Γ T -> tm Γ T -> Prop :=
 | deq_rec_suc : forall {Γ T} (z : tm Γ T) (s : tm Γ (tN ⇒ T ⇒ T)) (n : tm Γ tN),
     Γ ⊢ trec z s (tsuc n) == tapp (tapp s n) (trec z s n) :∈ T
 
+(* if true then t else f = t; if false then t else f = f. *)
+| deq_if_true : forall {Γ T} (t f : tm Γ T),
+    Γ ⊢ tif ttrue t f == t :∈ T
+
+| deq_if_false : forall {Γ T} (t f : tm Γ T),
+    Γ ⊢ tif tfalse t f == f :∈ T
+
 (* fst (a, b) = a and snd (a, b) = b. *)
 | deq_fst_pair : forall {Γ S T} (a : tm Γ S) (b : tm Γ T),
     Γ ⊢ tfst (tpair a b) == a :∈ S
@@ -78,6 +85,12 @@ Inductive defeq : forall (Γ : cxt) (T : ty), tm Γ T -> tm Γ T -> Prop :=
     Γ ⊢ s == s' :∈ (tN ⇒ T ⇒ T) ->
     Γ ⊢ n == n' :∈ tN ->
     Γ ⊢ trec z s n == trec z' s' n' :∈ T
+
+| deq_if : forall {Γ T} (c c' : tm Γ tBool) (t t' f f' : tm Γ T),
+    Γ ⊢ c == c' :∈ tBool ->
+    Γ ⊢ t == t' :∈ T ->
+    Γ ⊢ f == f' :∈ T ->
+    Γ ⊢ tif c t f == tif c' t' f' :∈ T
 
 | deq_pair : forall {Γ S T} (a a' : tm Γ S) (b b' : tm Γ T),
     Γ ⊢ a == a' :∈ S ->

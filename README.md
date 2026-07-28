@@ -2,8 +2,8 @@
 
 A small, pedagogically transparent formalization of **Normalization by
 Evaluation (NbE)** for Gödel's System T — simply-typed λ-calculus with natural
-numbers, an intensional unit type, primitive recursion, and binary products —
-following the structure of Chapter 2 of
+numbers, intensional unit and Boolean base types, primitive recursion,
+conditionals, and binary products — following the structure of Chapter 2 of
 Andreas Abel's habilitation thesis *"Normalization by Evaluation: Dependent
 Types and Impredicativity"*, but replacing his *liftable terms* (§2.5) with a
 **Kripke/presheaf model over order-preserving embeddings (OPEs)**.
@@ -21,7 +21,12 @@ and their combination decides definitional equality by comparing normal forms:
 
 ```coq
 Theorem defeq_iff_norm : forall Γ T (t t' : tm Γ T), defeq Γ T t t' <-> norm t = norm t'.
+Definition defeq_dec : forall Γ T (t t' : tm Γ T), {defeq Γ T t t'} + {~ defeq Γ T t t'}.
 ```
+
+`defeq_dec` is a genuine decision procedure: its decision path is `norm` plus a
+boolean comparison of normal forms, so it runs by kernel reduction alone
+(`reflexivity` discharges its test cases).
 
 The normalizer `norm : tm Γ T -> nf Γ T` is **executable and total**, defined
 with no proofs: `Compute norm t` runs, and it also extracts to runnable OCaml.
@@ -42,19 +47,20 @@ Read the files in this order; each is a companion to a part of the chapter.
 
 | File | Abel §  | What's in it |
 |------|---------|--------------|
-| `Syntax.v` | 2.1 (Fig. 2.1) | Intrinsically-typed syntax: extensible base types (`Nat`, `Unit`), `ty`, `cxt`, `var`, `tm`. Ill-typed terms don't exist, so there is no typing judgment. Running examples: `numeral`, `tadd`, `mul_fun`. |
+| `Syntax.v` | 2.1 (Fig. 2.1) | Intrinsically-typed syntax: extensible base types (`Nat`, `Unit`, `Bool`), `ty`, `cxt`, `var`, `tm`. Ill-typed terms don't exist, so there is no typing judgment. Running examples: `numeral`, `tadd`, `mul_fun`. |
 | `OPE.v` | replaces 2.5 / 2.6's `Γ' ≤ Γ` | Order-preserving embeddings: `ope`, `ope_id`, `wk`, `ope_comp`, `var_ren`; the category laws; the `ope_cons_case`/`var_cons_case` inversion principles (axiom-free via decidable equality). |
 | `NormalForms.v` | 2.3 (Fig. 2.3) | Mutual `nf`/`ne` with a fully-applied neutral `nrec`; renaming `nf_ren`/`ne_ren`; embeddings `nf_emb`/`ne_emb`. |
 | `Model.v` | 2.3 + 2.5 | The Kripke model: base types interpreted directly as normal forms, `sem : ty -> cxt -> Type`, `reflect`/`reify`, environments, `semrec`, `eval`, and `norm`. This is Abel's §2.5 algorithm with OPEs in place of liftable terms — **no `⊥`, no junk clause**. |
-| `Tests.v` | 2.2 | `Compute`-based smoke tests frozen as `reflexivity` (arithmetic, closed/open Unit, η, a stuck recursor, `K`, idempotence). |
+| `Tests.v` | 2.2 | `Compute`-based smoke tests frozen as `reflexivity` (arithmetic, Unit, Bool conditionals, η, stuck eliminators, `K`, idempotence). |
 | `Subst.v` | 2.2 | Parallel substitution `tm_ren`/`subst`/`subst1`, used **only to state** β and η. The normalizer never substitutes. Plus the renaming/substitution fusion lemmas the metatheory needs (funext-free). |
 | `DefEq.v` | 2.2 (Fig. 2.2) | Definitional equality `defeq` (β, the two `rec` rules, η, congruences, equivalence), with sanity derivations. |
 | `Soundness.v` | 2.6 | The Kripke logical relation `LR`, the sandwich lemmas, the fundamental lemma, and `soundness`. Axiom-free. |
 | `PER.v` | (see below) | The Kripke **natural PER** `SEq` used for completeness: congruence + a naturality square, PER laws, the sandwich, `semrec_SEq_ren`, and the environment relation `SEnv`. |
 | `Completeness.v` | (see below) | `eval_fund` (fundamental lemma of the PER model), `eval_ren`/`eval_subst` up to `SEq`, `defeq_fund`, and `completeness`. Axiom-free. |
-| `Decide.v` | 2.2, M6 | `defeq_iff_norm` and worked decision examples. |
+| `EqDec.v` | — | Decidable equality on `nf`/`ne`/`var` (intrinsically-typed, axiom-free: heterogeneous shape comparison + sigma-style soundness via `inj_pair2_eq_dec`). |
+| `Decide.v` | 2.2, M6 | `defeq_iff_norm`, the decision procedure `defeq_dec`, and worked decision examples. |
 
-Roughly 2000 lines of Rocq across these files.
+Roughly 2900 lines of Rocq across these files.
 
 ## The two design ideas worth knowing
 

@@ -55,13 +55,13 @@ Coq: OCaml accepts the negative recursive variant
 Kripke functions and avoids `Obj.magic`; it is not defunctionalized and does not
 use closures.
 
-### Base types and Unit
+### Base types, Unit, and Bool
 
 The core separates the extensible base-type universe from the arrow and product
 type formers:
 
 ```coq
-Inductive base := bNat | bUnit.
+Inductive base := bNat | bUnit | bBool.
 Inductive ty := tbase (b : base) | tarr (A B : ty) | tprod (A B : ty).
 ```
 
@@ -73,16 +73,15 @@ layer has disappeared; Nat-specific semantics is confined to `zero`, `suc`, and
 the structural recursor.
 
 Unit adds only `tunit`/`nunit` and the corresponding traversal and evaluator
-cases. It is intentionally **intensional**: `tt` is canonical, but an open
-`u : Unit` normalizes to the neutral `u`. There is no Unit η-law identifying
-every Unit term with `tt`, which keeps all base types on the same normal-form
-semantics instead of introducing a special quotient.
+cases. Bool adds `true`/`false` and its eliminator. A conditional with an open
+condition normalizes to the neutral `nif`, whose branches are already normal.
+The conditional-specific evaluator and preservation lemmas are local; the
+presheaf and generic base reflection/reification infrastructure is unchanged.
 
-This is also the intended extension point for Bool. Bool constructors would be
-as local as Unit; the useful eliminator additionally needs a neutral blocked
-conditional and its evaluator, embedding/renaming, logical-relation, PER,
-extraction, and test cases. The presheaf and generic base
-reflection/reification infrastructure would remain unchanged.
+Both additions are intentionally **intensional**. `tt`, `true`, and `false` are
+canonical, while open base variables remain neutral. There is no Unit or Bool
+η-law, which keeps all base types on the same normal-form semantics instead of
+introducing special quotients.
 
 ### 2. `cxt`/`ty` on every constructor ⟸ intrinsic typing
 
@@ -107,17 +106,18 @@ The hand-written reference takes context erasure one step further:
 
 ```ocaml
 type ctx = int
-type tm = ... | Tvar of ty * var
+type tm = ... | Trec of ty * ... | Tif of ty * ... | Tvar of ty * var
 type env = ty -> var -> value
 ```
 
 OPEs, weakening, evaluation, recursion, and reification use only the context
 length, so threading a full `ty list` through that operational core is
-unnecessary. The exception is the reflected identity environment: it must know
-the type of a free variable in order to choose the appropriate `reflect` clause.
-The native version therefore stores that one load-bearing annotation at each
-`Tvar` occurrence and makes the environment functional. Its public `norm`
-receives a context length rather than a list of types.
+unnecessary. The reflected identity environment must know the type of a free
+variable in order to choose the appropriate `reflect` clause, while a stuck
+recursor or conditional must know its result type. The native version therefore
+keeps load-bearing annotations on `Tvar`, `Trec`, and `Tif`, and makes the
+environment functional. Its public `norm` receives a context length rather than
+a list of types.
 
 This is a better fit for the purpose of `nbe_native.ml`: it exposes the data the
 algorithm actually consumes and demonstrates more clearly what the dependent

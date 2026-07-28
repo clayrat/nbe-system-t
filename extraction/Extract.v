@@ -73,6 +73,10 @@ Definition ex_stuck : tm [tN] tN             := tadd (numeral 2) (tvar vz).
 Definition ex_K     : tm [] (tN ⇒ tN ⇒ tN)   := tlam (tlam (tvar (vs vz))).
 Definition ex_unit  : tm [] tUnit             := tunit.
 Definition ex_uvar  : tm [tUnit] tUnit        := tvar vz.
+Definition ex_true  : tm [] tBool             := ttrue.
+Definition ex_bvar  : tm [tBool] tBool        := tvar vz.
+Definition ex_if    : tm [] tN                := tif ttrue (numeral 1) (numeral 2).
+Definition ex_sif   : tm [tBool] tN           := tif (tvar vz) (numeral 1) (numeral 2).
 
 (** Products: predecessor by pair recursion (invariant: [rec ... k = (k-1, k)]),
     and the η-expansion of a pair variable. These mirror Tests.v's [pred_3] and
@@ -93,6 +97,10 @@ Definition nf_stuck := norm ex_stuck.
 Definition nf_K     := norm ex_K.
 Definition nf_unit  := norm ex_unit.
 Definition nf_uvar  := norm ex_uvar.
+Definition nf_true  := norm ex_true.
+Definition nf_bvar  := norm ex_bvar.
+Definition nf_if    := norm ex_if.
+Definition nf_sif   := norm ex_sif.
 Definition nf_pred  := norm ex_pred.
 Definition nf_spair := norm ex_spair.
 
@@ -103,4 +111,5 @@ Set Extraction Output Directory ".".
 Extraction "nbe.ml"
   norm nf_emb
   numeral tadd tmul add_fun mul_fun tpred
-  nf_add nf_mul nf_eta nf_f nf_stuck nf_K nf_unit nf_uvar nf_pred nf_spair.
+  nf_add nf_mul nf_eta nf_f nf_stuck nf_K nf_unit nf_uvar
+  nf_true nf_bvar nf_if nf_sif nf_pred nf_spair.

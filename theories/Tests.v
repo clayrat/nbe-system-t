@@ -43,6 +43,38 @@ Example unit_open :
   norm (tvar vz : tm [tUnit] tUnit) = nne (nvar vz).
 Proof. reflexivity. Qed.
 
+(** ** Booleans
+
+    Bool is intensional, like Unit: [true]/[false] are canonical, an open
+    variable remains neutral, and there is deliberately no Bool η-rule — a
+    conditional blocked on a variable is a neutral [nif] with normal branches,
+    not something identified with the variable itself. *)
+
+Example bool_true :
+  norm (ttrue : tm [] tBool) = ntrue.
+Proof. reflexivity. Qed.
+
+Example bool_false :
+  norm (tfalse : tm [] tBool) = nfalse.
+Proof. reflexivity. Qed.
+
+Example if_true_nat :
+  norm (tif ttrue (numeral 1) (numeral 2) : tm [] tN) = nnumeral 1.
+Proof. reflexivity. Qed.
+
+Example if_false_nat :
+  norm (tif tfalse (numeral 1) (numeral 2) : tm [] tN) = nnumeral 2.
+Proof. reflexivity. Qed.
+
+Example bool_open :
+  norm (tvar vz : tm [tBool] tBool) = nne (nvar vz).
+Proof. reflexivity. Qed.
+
+Example if_stuck :
+  norm (tif (tvar vz) (numeral 1) (numeral 2) : tm [tBool] tN)
+  = nne (nif (nsuc nzero) (nsuc (nsuc nzero)) (nvar vz)).
+Proof. reflexivity. Qed.
+
 (** ** η at function type (open, functional)
 
     In context [[N ⇒ N]] the variable [f = vz]. Its η-expansion [λx. f x]

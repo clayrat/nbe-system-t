@@ -41,6 +41,7 @@ Proof.
   - now rewrite H, H0.
   - now rewrite H, H0.
   - now rewrite H, H0, H1.
+  - now rewrite H, H0, H1.
   - now rewrite H.
   - now rewrite H.
 Qed.
@@ -81,6 +82,8 @@ Proof.
   - rewrite ren_subst1. apply deq_beta.
   - apply deq_rec_zero.
   - apply deq_rec_suc.
+  - apply deq_if_true.
+  - apply deq_if_false.
   - apply deq_fst_pair.
   - apply deq_snd_pair.
   - rewrite <- tm_ren_comp, ope_comp_keep_wk, <- ope_comp_wk, tm_ren_comp.
@@ -90,6 +93,7 @@ Proof.
   - apply deq_app; [ apply IHdefeq1 | apply IHdefeq2 ].
   - apply deq_suc. apply IHdefeq.
   - apply deq_rec; [ apply IHdefeq1 | apply IHdefeq2 | apply IHdefeq3 ].
+  - apply deq_if; [ apply IHdefeq1 | apply IHdefeq2 | apply IHdefeq3 ].
   - apply deq_pair; [ apply IHdefeq1 | apply IHdefeq2 ].
   - apply deq_fst. apply IHdefeq.
   - apply deq_snd. apply IHdefeq.
@@ -252,6 +256,46 @@ Proof.
   - apply LR_semrec_emb; assumption.
 Qed.
 
+(** ** Bool elimination preserves [LR] *)
+Definition emb_bool {Γ} (ba : nf Γ tBool) : tm Γ tBool := nf_emb ba.
+
+Lemma LR_emb_bool : forall {Γ} (ba : nf Γ tBool), LR tBool (emb_bool ba) ba.
+Proof.
+  intros Γ ba Δ o. cbn. unfold emb_bool.
+  rewrite nf_emb_natural. apply deq_refl.
+Qed.
+
+Lemma LR_semif_emb : forall {Γ T} (t f : tm Γ T) (ta fa : sem T Γ),
+    LR T t ta -> LR T f fa ->
+    forall (ba : nf Γ tBool),
+      LR T (tif (emb_bool ba) t f) (semif ba ta fa).
+Proof.
+  intros Γ T t f ta fa Ht Hf ba.
+  revert T t f ta fa Ht Hf.
+  induction Γ, ba using nf_bool_ind; intros T t f ta fa Ht Hf.
+  - apply (LR_conv _ _ t); [ apply deq_if_true | exact Ht ].
+  - apply (LR_conv _ _ f); [ apply deq_if_false | exact Hf ].
+  - apply (LR_reflect T _ (tif (ne_emb u) t f)
+             (nif (reify T ta) (reify T fa) u)).
+    intros Δ o. cbn. rewrite ne_emb_natural. apply deq_if.
+    + apply deq_refl.
+    + apply (LR_reify T _ t ta Ht).
+    + apply (LR_reify T _ f fa Hf).
+Qed.
+
+Lemma LR_semif : forall {Γ T} (c : tm Γ tBool) (ba : nf Γ tBool)
+    (t f : tm Γ T) (ta fa : sem T Γ),
+    LR tBool c ba -> LR T t ta -> LR T f fa ->
+    LR T (tif c t f) (semif ba ta fa).
+Proof.
+  intros Γ T c ba t f ta fa Hc Ht Hf.
+  apply (LR_conv _ _ (tif (emb_bool ba) t f)).
+  - apply deq_if; [ | apply deq_refl | apply deq_refl ].
+    pose proof (Hc Γ ope_id) as Hc0.
+    rewrite tm_ren_id, nf_ren_id in Hc0. exact Hc0.
+  - apply LR_semif_emb; assumption.
+Qed.
+
 (** ** The fundamental lemma
 
     A substitution [σ] and an environment [ρ] are related when they are
@@ -272,6 +316,11 @@ Proof.
   - (* trec *)
     apply (LR_semrec _ _ _ _ (IHt1 _ σ ρ Hσ) (IHt2 _ σ ρ Hσ) _ _ (IHt3 _ σ ρ Hσ)).
   - (* tunit *) intros Δ' o. cbn. apply deq_refl.
+  - (* ttrue *) intros Δ' o. cbn. apply deq_refl.
+  - (* tfalse *) intros Δ' o. cbn. apply deq_refl.
+  - (* tif *)
+    apply (LR_semif _ _ _ _ _ _
+             (IHt1 _ σ ρ Hσ) (IHt2 _ σ ρ Hσ) (IHt3 _ σ ρ Hσ)).
   - (* tvar *) apply Hσ.
   - (* tlam *) intros Δ' o s a Ha.
     apply (LR_conv _ _ (subst (ext_sub (fun U x => tm_ren o (σ U x)) s) t)).

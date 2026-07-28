@@ -238,6 +238,44 @@ Proof.
       apply (reify_natural (tN ⇒ T ⇒ T)). exact Hs2.
 Qed.
 
+Lemma SEq_semif : forall {Γ T} (t t' f f' : sem T Γ),
+    SEq T t t' -> SEq T f f' ->
+    forall b, SEq T (semif b t f) (semif b t' f').
+Proof.
+  intros Γ T t t' f f' Ht Hf b.
+  revert T t t' f f' Ht Hf.
+  induction Γ, b using nf_bool_ind; intros T t t' f f' Ht Hf.
+  - exact Ht.
+  - exact Hf.
+  - cbn [semif semif_internal].
+    rewrite (reify_SEq T _ _ _ Ht), (reify_SEq T _ _ _ Hf).
+    apply reflect_SEq. reflexivity.
+Qed.
+
+Lemma semif_SEq_ren : forall {Γ Δ T} (o : ope Δ Γ)
+    (t1 f1 : sem T Δ) (t2 f2 : sem T Γ) (b : nf Γ tBool),
+    SEq T t1 (sem_ren T o t2) ->
+    SEq T f1 (sem_ren T o f2) ->
+    SEq T t2 t2 -> SEq T f2 f2 ->
+    SEq T (semif (nf_ren o b) t1 f1)
+           (sem_ren T o (semif b t2 f2)).
+Proof.
+  intros Γ Δ T o t1 f1 t2 f2 b Ht1 Hf1 Ht2 Hf2.
+  revert Δ T o t1 f1 t2 f2 Ht1 Hf1 Ht2 Hf2.
+  induction Γ, b using nf_bool_ind;
+    intros Δ T o t1 f1 t2 f2 Ht1 Hf1 Ht2 Hf2.
+  - exact Ht1.
+  - exact Hf1.
+  - cbn [nf_ren semif semif_internal].
+    eapply (SEq_trans T).
+    2:{ apply (SEq_sym T). apply reflect_natural. }
+    apply reflect_SEq. cbn [ne_ren]. f_equal.
+    + rewrite (reify_SEq T _ _ _ Ht1). symmetry.
+      apply (reify_natural T). exact Ht2.
+    + rewrite (reify_SEq T _ _ _ Hf1). symmetry.
+      apply (reify_natural T). exact Hf2.
+Qed.
+
 Definition SEnv {Δ Γ} (ρ ρ' : Env Δ Γ) : Prop := forall T (x : var Γ T), SEq T (ρ T x) (ρ' T x).
 Lemma SEnv_ext : forall {Δ Γ S} (ρ ρ' : Env Δ Γ) (a a' : sem S Δ),
     SEnv ρ ρ' -> SEq S a a' -> SEnv (env_ext ρ a) (env_ext ρ' a').

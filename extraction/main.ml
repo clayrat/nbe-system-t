@@ -28,6 +28,8 @@ let rec pp_nf (n : nf) : string =
      | Nne (_, _, u) -> Printf.sprintf "%d + %s" k (pp_ne u)
      | other -> Printf.sprintf "%d + %s" k (pp_nf other))
   | Nunit _ -> "tt"
+  | Ntrue _ -> "true"
+  | Nfalse _ -> "false"
   | Nne (_, _, u) -> pp_ne u
   | Nlam (_, _, _, v) -> "λ. " ^ pp_nf v
   | Npair (_, _, _, v1, v2) -> "(" ^ pp_nf v1 ^ ", " ^ pp_nf v2 ^ ")"
@@ -38,6 +40,8 @@ and pp_ne (u : ne) : string =
   | Napp (_, _, _, u, v) -> "(" ^ pp_ne u ^ " " ^ pp_nf v ^ ")"
   | Nrec (_, _, z, s, u) ->
     Printf.sprintf "rec(%s, %s, %s)" (pp_nf z) (pp_nf s) (pp_ne u)
+  | Nif (_, _, t, f, u) ->
+    Printf.sprintf "if %s then %s else %s" (pp_ne u) (pp_nf t) (pp_nf f)
   | Nfst (_, _, _, u) -> "fst " ^ pp_ne u
   | Nsnd (_, _, _, u) -> "snd " ^ pp_ne u
 
@@ -58,5 +62,9 @@ let () =
   show "K" nf_K "\206\187. \206\187. #1";
   show "tt" nf_unit "tt";
   show "u" nf_uvar "#0  [open Unit remains neutral]";
+  show "true" nf_true "true";
+  show "b" nf_bvar "#0  [open Bool remains neutral]";
+  show "if true" nf_if "1";
+  show "if b" nf_sif "if #0 then 1 else 2  [stuck]";
   show "pred 3" nf_pred "2";
   show "p" nf_spair "(fst #0, snd #0)  [eta at pair type]"
