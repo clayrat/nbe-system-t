@@ -22,6 +22,7 @@ Fixpoint sem (T : ty) (Γ : cxt) : Type :=
   match T with
   | tN     => SemNat Γ
   | A ⇒ B  => forall Δ, ope Δ Γ -> sem A Δ -> sem B Δ
+  | A × B  => sem A Γ * sem B Γ
   end.
 ```
 
@@ -42,12 +43,18 @@ Inductive value : cxt -> ty -> Type :=
 So Coq *forces* `sem` to be a `Fixpoint` into `Type` (a large elimination), and a
 type computed by recursion is exactly what extraction cannot render as an OCaml
 type. It sets `type sem = Obj.t` and inserts `Obj.magic` where semantic values
-flow. **No restructuring keeps the Kripke higher-order model and removes
-`Obj.magic`.** The only escape is to make functions *first-order data* —
-defunctionalize them into **closures** (`VClos of env * tm`), which is strictly
-positive (Coq accepts it) and extracts with no casts, but is a *different
-algorithm* (an abstract machine, not presheaf exponentials) and reverses plan.md
-decision #3.
+flow. **Within a Coq implementation, no restructuring keeps the Kripke
+higher-order model and removes `Obj.magic` from extraction.** The Coq-extractable
+escape is to make functions *first-order data* — defunctionalize them into
+**closures** (`VClos of env * tm`), which is strictly positive (Coq accepts it)
+and extracts with no casts, but is a *different algorithm* (an abstract machine,
+not presheaf exponentials) and reverses plan.md decision #3.
+
+The hand-written `reference/nbe_native.ml` takes an option unavailable inside
+Coq: OCaml accepts the negative recursive variant
+`VFun of (ctx -> ope -> value -> value)`. It therefore keeps the higher-order
+Kripke functions and avoids `Obj.magic`; it is not defunctionalized and does not
+use closures.
 
 ### 2. `cxt`/`ty` on every constructor ⟸ intrinsic typing
 
@@ -66,21 +73,62 @@ reverses plan.md decision #1 — and is exactly the switch Abel makes *after* th
 chapter (§2.7: intrinsic typing "does not scale... we switch to an extrinsic,
 terms-first style").
 
+### Numeric contexts in the native reference
+
+The hand-written reference takes context erasure one step further:
+
+```ocaml
+type ctx = int
+type tm = ... | Tvar of ty * var
+type env = ty -> var -> value
+```
+
+OPEs, weakening, evaluation, recursion, and reification use only the context
+length, so threading a full `ty list` through that operational core is
+unnecessary. The exception is the reflected identity environment: it must know
+the type of a free variable in order to choose the appropriate `reflect` clause.
+The native version therefore stores that one load-bearing annotation at each
+`Tvar` occurrence and makes the environment functional. Its public `norm`
+receives a context length rather than a list of types.
+
+This is a better fit for the purpose of `nbe_native.ml`: it exposes the data the
+algorithm actually consumes and demonstrates more clearly what the dependent
+indices erase to. It is not an unconditional safety improvement. The old typed
+context was a single source of truth for variable types and bounded every de
+Bruijn index. With numeric contexts and an unchecked extrinsic syntax:
+
+- two occurrences of the same variable can claim different types;
+- the supplied context length can disagree with the variables in the term; and
+- an out-of-scope variable can reach normalization unless a separate checker
+  rejects it.
+
+Those are acceptable trade-offs for this small, reference-only implementation,
+which already documents its unchecked `assert false` invariants. A reusable
+implementation should add scope and type checking, or retain a typed context at
+the public normalization boundary while converting it to a length inside the
+semantic core.
+
 ## The design space is a 2×2
 
 |                       | Kripke functions (`sem`)            | Closures (defunctionalized)          |
 | --------------------- | ----------------------------------- | ------------------------------------ |
 | **Intrinsic** (now)   | `Obj.magic` + indices ← *we are here* | no magic, still indices              |
-| **Extrinsic**         | `Obj.magic`, no indices             | **no magic, no indices** ← `nbe_native.ml` |
+| **Extrinsic**         | `Obj.magic`, no indices             | **no magic, no indices**             |
+
+For implementations written in Coq and then extracted:
 
 - Kill `Obj.magic` ⟺ defunctionalize functions (changes the *semantic model*).
 - Kill carried indices ⟺ go extrinsic (changes the *syntax/typing discipline*).
 
 The two wins are independent, each costs a specific model change, and getting
-both means the bottom-right cell — which is precisely the architecture of
-`../reference/nbe_native.ml` (untyped terms + a closure model). Making
-*extraction* produce that means reimplementing it in Coq with a `Prop` typing
-relation and proving it — a genuinely different development from Abel Ch. 2.
+both means the bottom-right cell. Making *extraction* produce that means
+reimplementing the normalizer in Coq with extrinsic terms, a `Prop` typing
+relation, and a closure model — a genuinely different development from Abel
+Ch. 2.
+
+`../reference/nbe_native.ml` sits outside this Coq-extraction table. It combines
+extrinsic, unchecked terms with the original higher-order Kripke semantics,
+using OCaml's support for negative recursive variants directly.
 
 ## Why it is not worth it here
 

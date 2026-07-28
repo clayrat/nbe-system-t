@@ -50,9 +50,12 @@ Extraction Language OCaml.
 
 (* Map Coq's [nat] onto native OCaml ints so numerals read as ordinary integers
    on the OCaml side. [numeral]/[reify_nat] build/consume unary [nat]; whole
-   numbers that survive normalization then print as [int]s. *)
+   numbers that survive normalization then print as [int]s. Coq-originated
+   values are nonnegative, but the extracted API exposes [int] to OCaml callers,
+   so the eliminator treats every [n <= 0] as zero instead of recursing forever
+   on a negative input. *)
 Extract Inductive nat => "int" [ "0" "(fun n -> n + 1)" ]
-  "(fun zero succ n -> if n = 0 then zero () else succ (n - 1))".
+  "(fun zero succ n -> if n <= 0 then zero () else succ (n - 1))".
 
 Open Scope ty_scope.
 

@@ -41,6 +41,9 @@ and pp_ne (u : ne) : string =
   | Nsnd (_, _, _, u) -> "snd " ^ pp_ne u
 
 let () =
+  (match numeral Nil (-1) with
+   | Tzero Nil -> ()
+   | _ -> failwith "negative numeral input was not clamped to zero");
   let show name nf expected =
     Printf.printf "  %-10s  ~>  %-22s  (expect %s)\n" name (pp_nf nf) expected
   in
