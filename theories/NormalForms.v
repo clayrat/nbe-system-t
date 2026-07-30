@@ -227,3 +227,38 @@ Definition ne_ren_comp {Γ T} := proj2 nf_ne_ren_comp Γ T.
 (** (Naturality of the embeddings [nf_emb]/[ne_emb] w.r.t. renaming is proved in
     Soundness.v, where [tm_ren] is in scope — it relates [tm_ren] (Subst.v) with
     the [nf_ren] here, so it cannot live in this earlier file.) *)
+
+(** ** Closed canonicity *)
+
+(** Closed neutral terms are impossible because their elimination spine must
+    ultimately end in a variable, while the empty context has none. *)
+Lemma ne_closed_empty : forall T, ne [] T -> False.
+Proof.
+  assert (H : forall Γ T, ne Γ T -> Γ = [] -> False).
+  { intros Γ T u; induction u as
+      [ Γ T x
+      | Γ S T u IH v
+      | Γ T z s u IH
+      | Γ T vt vf u IH
+      | Γ S T u IH
+      | Γ S T u IH ].
+    - intros HΓ; subst Γ; inversion x.
+    - exact IH.
+    - exact IH.
+    - exact IH.
+    - exact IH.
+    - exact IH. }
+  intros T u; exact (H [] T u eq_refl).
+Qed.
+
+(** Every closed Boolean normal form is one of the two Boolean
+    constructors. *)
+Lemma nf_closed_bool : forall (n : nf [] tBool), n = ntrue \/ n = nfalse.
+Proof.
+  intros n.
+  refine (nf_bool_ind (fun Γ n0 => Γ = [] -> n0 = ntrue \/ n0 = nfalse)
+            _ _ _ [] n eq_refl).
+  - intros; left; reflexivity.
+  - intros; right; reflexivity.
+  - intros Γ u HΓ; subst Γ; destruct (ne_closed_empty _ u).
+Qed.

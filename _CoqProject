@@ -1,6 +1,7 @@
 -Q theories NbE
 
 theories/Syntax.v
+theories/SetModel.v
 theories/OPE.v
 theories/NormalForms.v
 theories/EqDec.v
@@ -8,6 +9,7 @@ theories/Model.v
 theories/Tests.v
 theories/Subst.v
 theories/DefEq.v
+theories/SetModelPER.v
 theories/Soundness.v
 theories/PER.v
 theories/Completeness.v

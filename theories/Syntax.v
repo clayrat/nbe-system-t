@@ -118,3 +118,35 @@ Definition mul_fun {Γ} : tm Γ (tN ⇒ tN ⇒ tN) :=
     β-reduce the redexes away. *)
 Definition tmul {Γ} (m n : tm Γ tN) : tm Γ tN :=
   tapp (tapp mul_fun m) n.
+
+(** ** Canonical inhabitants *)
+
+(** Every System T type is inhabited. *)
+Fixpoint tdefault {Γ} (T : ty) : tm Γ T :=
+  match T with
+  | tbase bNat => tzero
+  | tbase bUnit => tunit
+  | tbase bBool => ttrue
+  | tarr T1 T2 => tlam (tdefault T2)
+  | tprod T1 T2 => tpair (tdefault T1) (tdefault T2)
+  end.
+
+(** ** Decidable equality of naturals as System T programs *)
+
+Definition tiszero {Γ} : tm Γ (tN ⇒ tBool) :=
+  tlam (trec ttrue (tlam (tlam tfalse)) (tvar vz)).
+
+(** [eqb = λm. rec iszero (λm' r. λn.
+      rec false (λn' _. r n') n) m]. *)
+Definition teqb {Γ} : tm Γ (tN ⇒ tN ⇒ tBool) :=
+  tlam
+    (trec tiszero
+      (tlam
+        (tlam
+          (tlam
+            (trec tfalse
+              (tlam
+                (tlam
+                  (tapp (tvar (vs (vs (vs vz)))) (tvar (vs vz)))))
+              (tvar vz)))))
+      (tvar vz)).

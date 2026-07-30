@@ -47,20 +47,22 @@ Read the files in this order; each is a companion to a part of the chapter.
 
 | File | Abel §  | What's in it |
 |------|---------|--------------|
-| `Syntax.v` | 2.1 (Fig. 2.1) | Intrinsically-typed syntax: extensible base types (`Nat`, `Unit`, `Bool`), `ty`, `cxt`, `var`, `tm`. Ill-typed terms don't exist, so there is no typing judgment. Running examples: `numeral`, `tadd`, `mul_fun`. |
-| `OPE.v` | replaces 2.5 / 2.6's `Γ' ≤ Γ` | Order-preserving embeddings: `ope`, `ope_id`, `wk`, `ope_comp`, `var_ren`; the category laws; the `ope_cons_case`/`var_cons_case` inversion principles (axiom-free via decidable equality). |
-| `NormalForms.v` | 2.3 (Fig. 2.3) | Mutual `nf`/`ne` with a fully-applied neutral `nrec`; renaming `nf_ren`/`ne_ren`; embeddings `nf_emb`/`ne_emb`. |
+| `Syntax.v` | 2.1 (Fig. 2.1) | Intrinsically-typed syntax: extensible base types (`Nat`, `Unit`, `Bool`), `ty`, `cxt`, `var`, `tm`. Ill-typed terms don't exist, so there is no typing judgment. Reusable programs include `numeral`, arithmetic examples, `tdefault`, `tiszero`, and `teqb`. |
+| `SetModel.v` | — | Standard set-theoretic semantics: object types as Rocq types, contexts as nested products, and the definitions-only evaluator `tmden`. |
+| `OPE.v` | replaces 2.5 / 2.6's `Γ' ≤ Γ` | Order-preserving embeddings: `ope`, `ope_id`, one-binder `wk`, generic `drop_prefix`, `ope_comp`, `var_ren`; the category laws; the `ope_cons_case`/`var_cons_case` inversion principles (axiom-free via decidable equality). |
+| `NormalForms.v` | 2.3 (Fig. 2.3) | Mutual `nf`/`ne` with a fully-applied neutral `nrec`; renaming `nf_ren`/`ne_ren`; embeddings `nf_emb`/`ne_emb`; closed-neutral impossibility and closed-Boolean canonicity. |
 | `Model.v` | 2.3 + 2.5 | The Kripke model: base types interpreted directly as normal forms, `sem : ty -> cxt -> Type`, `reflect`/`reify`, environments, `semrec`, `eval`, and `norm`. This is Abel's §2.5 algorithm with OPEs in place of liftable terms — **no `⊥`, no junk clause**. |
 | `Tests.v` | 2.2 | `Compute`-based smoke tests frozen as `reflexivity` (arithmetic, Unit, Bool conditionals, η, stuck eliminators, `K`, idempotence). |
 | `Subst.v` | 2.2 | Parallel substitution `tm_ren`/`subst`/`subst1`, used **only to state** β and η. The normalizer never substitutes. Plus the renaming/substitution fusion lemmas the metatheory needs (funext-free). |
 | `DefEq.v` | 2.2 (Fig. 2.2) | Definitional equality `defeq` (β, the two `rec` rules, η, congruences, equivalence), with sanity derivations. |
+| `SetModelPER.v` | — | Axiom-free extensional PER for `SetModel`: evaluator respect, renaming/substitution commutation (including `drop_prefix`), semantics of equality/default programs, semantic casts/defaults, preservation under `defeq`, and PER-trivial types. |
 | `Soundness.v` | 2.6 | The Kripke logical relation `LR`, the sandwich lemmas, the fundamental lemma, and `soundness`. Axiom-free. |
 | `PER.v` | (see below) | The Kripke **natural PER** `SEq` used for completeness: congruence + a naturality square, PER laws, the sandwich, `semrec_SEq_ren`, and the environment relation `SEnv`. |
 | `Completeness.v` | (see below) | `eval_fund` (fundamental lemma of the PER model), `eval_ren`/`eval_subst` up to `SEq`, `defeq_fund`, and `completeness`. Axiom-free. |
 | `EqDec.v` | — | Decidable equality on `nf`/`ne`/`var` (intrinsically-typed, axiom-free: heterogeneous shape comparison + sigma-style soundness via `inj_pair2_eq_dec`). |
 | `Decide.v` | 2.2 | `defeq_iff_norm`, the decision procedure `defeq_dec`, and worked decision examples. |
 
-Roughly 2900 lines of Rocq across these files.
+Roughly 3600 lines of Rocq across these files.
 
 ## The two design ideas worth knowing
 

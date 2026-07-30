@@ -34,6 +34,15 @@ Arguments ope_id {Γ}.
     as plain [vz]. *)
 Definition wk {Γ S} : ope (S :: Γ) Γ := ope_drop ope_id.
 
+(** Drop an arbitrary prefix of fresh variables.  [drop_prefix Ξ] embeds
+    [Γ] into [Ξ ++ Γ], generalizing [wk] from one binder to any finite
+    prefix. *)
+Fixpoint drop_prefix (Ξ : cxt) {Γ} : ope (Ξ ++ Γ) Γ :=
+  match Ξ with
+  | [] => ope_id
+  | _ :: Ξ' => ope_drop (drop_prefix Ξ')
+  end.
+
 (** ** The convoy pattern, once
 
     Both [ope_comp] and [var_ren] recurse on an OPE and, in the [ope_keep] case,
