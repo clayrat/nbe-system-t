@@ -132,9 +132,11 @@ Lemma EEq_snd : forall {S T} (p p' : tyden (S × T)),
     EEq (S × T) p p' -> EEq T (snd p) (snd p').
 Proof. intros S T p p' H; exact (proj2 H). Qed.
 
+(*
 Lemma EEqE_cons : forall {S Γ} (v v' : tyden S) (ρ ρ' : cxtden Γ),
     EEq S v v' -> EEqE Γ ρ ρ' -> EEqE (S :: Γ) (v, ρ) (v', ρ').
 Proof. intros; split; assumption. Qed.
+*)
 
 (** Variables respect the PER. *)
 Lemma varden_EEqE : forall {Γ T} (x : var Γ T) (ρ ρ' : cxtden Γ),
@@ -232,6 +234,62 @@ Qed.
     false axiom-free (an identity renaming would force arbitrary
     higher-order environment entries to be extensional). *)
 
+(** Congruence of the meta-level eliminators used by [tmden].  Keeping these
+    facts next to the evaluator-commutation proofs lets the renaming and
+    substitution inductions share all non-binding constructor cases below. *)
+Lemma natrec_EEq : forall (T : ty) (z z' : tyden T)
+                          (s s' : tyden (tN ⇒ T ⇒ T)) (n n' : nat),
+    EEq T z z' -> EEq (tN ⇒ T ⇒ T) s s' -> n = n' ->
+    EEq T (nat_rect (fun _ => tyden T) z (fun k r => s k r) n)
+          (nat_rect (fun _ => tyden T) z' (fun k r => s' k r) n').
+Proof.
+  intros T z z' s s' n n' Hz Hs Hn; subst n'.
+  induction n as [| k IH]; simpl.
+  - exact Hz.
+  - exact (Hs k k eq_refl _ _ IH).
+Qed.
+
+Lemma if_EEq : forall (T : ty) (b b' : bool) (x x' y y' : tyden T),
+    b = b' -> EEq T x x' -> EEq T y y' ->
+    EEq T (if b then x else y) (if b' then x' else y').
+Proof.
+  intros T b b' x x' y y' Hb Hx Hy; subst b'.
+  destruct b; assumption.
+Qed.
+
+(** Both commutation lemmas recurse over exactly the same term algebra.
+    Only variables and binders distinguish renaming from substitution; all
+    other cases are ordinary [EEq] congruence and are discharged here once. *)
+Local Ltac tmden_induction t :=
+  induction t as
+    [ Γ
+    | Γ t IHt
+    | Γ T z IHz s IHs n IHn
+    | Γ | Γ | Γ
+    | Γ T b IHb t1 IH1 t2 IH2
+    | Γ T x
+    | Γ S T b IHb
+    | Γ S T f IHf u IHu
+    | Γ S T a IHa b IHb
+    | Γ S T p IHp
+    | Γ S T p IHp ].
+
+Local Ltac solve_with_tmden_IH :=
+  match goal with
+  | [ IH : _ |- _ ] => solve [eapply IH; eassumption]
+  end.
+
+Local Ltac solve_tmden_congruence :=
+  solve
+    [ reflexivity
+    | f_equal; solve_with_tmden_IH
+    | eapply natrec_EEq; solve_with_tmden_IH
+    | eapply if_EEq; solve_with_tmden_IH
+    | eapply EEq_app; solve_with_tmden_IH
+    | apply EEq_pair; solve_with_tmden_IH
+    | eapply EEq_fst; solve_with_tmden_IH
+    | eapply EEq_snd; solve_with_tmden_IH ].
+
 Lemma opeden_id : forall {Γ} (ρ : cxtden Γ), opeden ope_id ρ = ρ.
 Proof.
   induction Γ as [| T Γ IH]; simpl.
@@ -263,39 +321,13 @@ Lemma tmden_tm_ren : forall {Γ T} (t : tm Γ T) {Δ} (o : ope Δ Γ)
     EEqE Δ ρ ρ' ->
     EEq T (tmden (tm_ren o t) ρ) (tmden t (opeden o ρ')).
 Proof.
-  induction t as
-    [ Γ
-    | Γ t IHt
-    | Γ T z IHz s IHs n IHn
-    | Γ | Γ | Γ
-    | Γ T b IHb t1 IH1 t2 IH2
-    | Γ T x
-    | Γ S T b IHb
-    | Γ S T f IHf u IHu
-    | Γ S T a IHa b IHb
-    | Γ S T p IHp
-    | Γ S T p IHp ];
-    intros Δ o ρ ρ' Hρ; simpl.
-  - reflexivity.
-  - f_equal; apply IHt; exact Hρ.
-  - specialize (IHn _ o ρ ρ' Hρ); simpl in IHn; rewrite IHn; clear IHn.
-    induction (tmden n (opeden o ρ')) as [| k IHk]; simpl.
-    + apply IHz; exact Hρ.
-    + exact (IHs _ o ρ ρ' Hρ k k eq_refl _ _ IHk).
-  - reflexivity.
-  - reflexivity.
-  - reflexivity.
-  - specialize (IHb _ o ρ ρ' Hρ); simpl in IHb; rewrite IHb.
-    destruct (tmden b (opeden o ρ')); [apply IH1 | apply IH2]; exact Hρ.
+  tmden_induction t; intros Δ o ρ ρ' Hρ; simpl;
+    try solve_tmden_congruence.
   - rewrite varden_opeden.
     apply varden_EEqE; apply opeden_EEqE; exact Hρ.
   - intros a a' Ha.
     apply (IHb _ (ope_keep o) (a, ρ) (a', ρ')).
     exact (conj Ha Hρ).
-  - exact (IHf _ o ρ ρ' Hρ _ _ (IHu _ o ρ ρ' Hρ)).
-  - split; [apply IHa | apply IHb]; exact Hρ.
-  - destruct (IHp _ o ρ ρ' Hρ) as [H1 _]; exact H1.
-  - destruct (IHp _ o ρ ρ' Hρ) as [_ H2]; exact H2.
 Qed.
 
 (** The fundamental respect lemma is the identity-OPE instance. *)
@@ -350,30 +382,8 @@ Lemma tmden_subst : forall {Γ T} (t : tm Γ T) {Δ} (σ : sub Δ Γ)
     EEqE Δ ρ ρ' ->
     EEq T (tmden (subst σ t) ρ) (tmden t (subden σ ρ')).
 Proof.
-  induction t as
-    [ Γ
-    | Γ t IHt
-    | Γ T z IHz s IHs n IHn
-    | Γ | Γ | Γ
-    | Γ T b IHb t1 IH1 t2 IH2
-    | Γ T x
-    | Γ S T b IHb
-    | Γ S T f IHf u IHu
-    | Γ S T a IHa b IHb
-    | Γ S T p IHp
-    | Γ S T p IHp ];
-    intros Δ σ ρ ρ' Hρ; simpl.
-  - reflexivity.
-  - f_equal; apply IHt; exact Hρ.
-  - specialize (IHn _ σ ρ ρ' Hρ); simpl in IHn; rewrite IHn; clear IHn.
-    induction (tmden n (subden σ ρ')) as [| k IHk]; simpl.
-    + apply IHz; exact Hρ.
-    + exact (IHs _ σ ρ ρ' Hρ k k eq_refl _ _ IHk).
-  - reflexivity.
-  - reflexivity.
-  - reflexivity.
-  - specialize (IHb _ σ ρ ρ' Hρ); simpl in IHb; rewrite IHb.
-    destruct (tmden b (subden σ ρ')); [apply IH1 | apply IH2]; exact Hρ.
+  tmden_induction t; intros Δ σ ρ ρ' Hρ; simpl;
+    try solve_tmden_congruence.
   - rewrite <- (varden_subden x σ ρ').
     apply tmden_EEqE; exact Hρ.
   - intros a a' Ha.
@@ -382,10 +392,6 @@ Proof.
       exact (conj (EEq_refl_l _ _ _ Ha) (EEqE_refl_l _ _ _ Hρ)).
     + apply tmden_EEqE.
       apply subden_sub_lift; [exact Ha | exact Hρ].
-  - exact (IHf _ σ ρ ρ' Hρ _ _ (IHu _ σ ρ ρ' Hρ)).
-  - split; [apply IHa | apply IHb]; exact Hρ.
-  - destruct (IHp _ σ ρ ρ' Hρ) as [H1 _]; exact H1.
-  - destruct (IHp _ σ ρ ρ' Hρ) as [_ H2]; exact H2.
 Qed.
 
 (** ** Transport along type equalities
@@ -534,26 +540,6 @@ Proof. intros T U V e1 e2 v; destruct e1, e2; reflexivity. Qed.
     The bridge between the NbE metatheory and the set model: βη-convertible
     terms have PER-related denotations.  Stated observationally, as always —
     the η-rules make the Leibniz version funext-dependent. *)
-
-Lemma natrec_EEq : forall (T : ty) (z z' : tyden T)
-                          (s s' : tyden (tN ⇒ T ⇒ T)) (n n' : nat),
-    EEq T z z' -> EEq (tN ⇒ T ⇒ T) s s' -> n = n' ->
-    EEq T (nat_rect (fun _ => tyden T) z (fun k r => s k r) n)
-          (nat_rect (fun _ => tyden T) z' (fun k r => s' k r) n').
-Proof.
-  intros T z z' s s' n n' Hz Hs Hn; subst n'.
-  induction n as [| k IH]; simpl.
-  - exact Hz.
-  - exact (Hs k k eq_refl _ _ IH).
-Qed.
-
-Lemma if_EEq : forall (T : ty) (b b' : bool) (x x' y y' : tyden T),
-    b = b' -> EEq T x x' -> EEq T y y' ->
-    EEq T (if b then x else y) (if b' then x' else y').
-Proof.
-  intros T b b' x x' y y' Hb Hx Hy; subst b'.
-  destruct b; assumption.
-Qed.
 
 (** β-substitution semantically: substituting the head variable is
     environment extension by the substituted term's value. *)
