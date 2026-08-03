@@ -36,7 +36,7 @@
 (* ===== Syntax ===== *)
 
 type ty = TN | TUnit | TBool | Tarr of ty * ty | Tprod of ty * ty
-type var = Vz | Vs of var
+type var = int
 
 type tm =
   | Tzero
@@ -61,8 +61,6 @@ type ctx = int
 let rec ope_id (g : ctx) : ope =
   if g <= 0 then Ope_nil else Ope_keep (ope_id (g - 1))
 
-let wk (g : ctx) : ope = Ope_drop (ope_id g)
-
 let rec ope_comp (o1 : ope) (o2 : ope) : ope =
   match o1, o2 with
   | Ope_nil, o2 -> o2
@@ -72,11 +70,14 @@ let rec ope_comp (o1 : ope) (o2 : ope) : ope =
   | Ope_keep _, Ope_nil -> assert false   (* Coq: ruled out by the OPE indices *)
 
 let rec var_ren (o : ope) (x : var) : var =
-  match o, x with
-  | Ope_nil, x -> x
-  | Ope_drop o', x -> Vs (var_ren o' x)
-  | Ope_keep _, Vz -> Vz
-  | Ope_keep o', Vs y -> Vs (var_ren o' y)
+  match o with
+  | Ope_nil -> x
+  | Ope_drop o' -> 1 + var_ren o' x
+  | Ope_keep o' ->
+    if x = 0 then 0 else 1 + var_ren o' (x - 1)
+
+let wk (g : ctx) : ope = Ope_drop (ope_id g)
+let ext (o : ope) : ope = Ope_keep o
 
 (* ===== Normal / neutral forms ===== *)
 
@@ -93,7 +94,7 @@ let rec nf_ren (o : ope) : nf -> nf = function
   | Ntrue -> Ntrue
   | Nfalse -> Nfalse
   | Nne u -> Nne (ne_ren o u)
-  | Nlam v -> Nlam (nf_ren (Ope_keep o) v)
+  | Nlam v -> Nlam (nf_ren (ext o) v)
   | Npair (v1, v2) -> Npair (nf_ren o v1, nf_ren o v2)
 and ne_ren (o : ope) : ne -> ne = function
   | Nvar x -> Nvar (var_ren o x)
@@ -129,7 +130,7 @@ and reify (t : ty) (g : ctx) (v : value) : nf =
   match t, v with
   | (TN | TUnit | TBool), VBase n -> n
   | Tarr (a, b), VFun f ->
-    Nlam (reify b (g + 1) (f (g + 1) (wk g) (reflect a (Nvar Vz))))
+    Nlam (reify b (g + 1) (f (g + 1) (wk g) (reflect a (Nvar 0))))
   | Tprod (a, b), VPair (x, y) -> Npair (reify a g x, reify b g y)
   | _ -> assert false          (* Coq: value shape matches type by construction *)
 
@@ -143,7 +144,7 @@ let env_ren (o : ope) (env : env) : env =
   fun t x -> sem_ren o (env t x)
 
 let env_ext (env : env) (a : value) : env =
-  fun t x -> match x with Vz -> a | Vs y -> env t y
+  fun t x -> if x = 0 then a else env t (x - 1)
 
 let rec semrec (t : ty) (g : ctx) (z : value) (s : value) (n : nf) : value =
   match n with
@@ -200,24 +201,41 @@ let rec eval (g : ctx) (env : env) (t : tm) : value =
    its own neutral. No context-type list is retained. *)
 let env_id : env = fun t x -> reflect t (Nvar x)
 
-(* Trust boundary. [env_id] is total, so a variable beyond the declared context
-   length [g] is not caught: it is silently reflected as a neutral, and
-   [var_ren] on an exhausted OPE ([Ope_nil] case) leaves it unshifted — wrong
-   input yields wrong output, not a crash. (The earlier list-based environment
-   hit [assert false] here instead.) To restore loud failure, walk the term and
-   check [var_idx x < g] for every free [Tvar] before evaluating — deliberately
-   NOT done, to keep the reference minimal and its unchecked-input policy
-   uniform: [g], the [Tvar]/[Trec]/[Tif] type annotations, and term well-typedness
-   are all equally trusted, and a scope check alone would guard only one of
-   them. *)
-let norm (g : ctx) (t : ty) (tm : tm) : nf = reify t g (eval g env_id tm)
+(* Unlike the inductive representation, [int] can represent negative variables.
+   Reject those at the public boundary before evaluation. *)
+let rec check_vars_nonnegative : tm -> unit = function
+  | Tzero | Tunit | Ttrue | Tfalse -> ()
+  | Tsuc t | Tlam t | Tfst t | Tsnd t -> check_vars_nonnegative t
+  | Trec (_, z, s, n) ->
+    check_vars_nonnegative z;
+    check_vars_nonnegative s;
+    check_vars_nonnegative n
+  | Tif (_, c, t, f) ->
+    check_vars_nonnegative c;
+    check_vars_nonnegative t;
+    check_vars_nonnegative f
+  | Tvar (_, x) ->
+    if x < 0 then invalid_arg "norm: negative variable index"
+  | Tapp (r, u) | Tpair (r, u) ->
+    check_vars_nonnegative r;
+    check_vars_nonnegative u
+
+(* Trust boundary. [env_id] is total, so a nonnegative variable beyond the
+   declared context length [g] is not caught: it is silently reflected as a
+   neutral, and [var_ren] on an exhausted OPE ([Ope_nil] case) leaves it
+   unshifted — wrong input yields wrong output, not a crash. The context length,
+   the [Tvar]/[Trec]/[Tif] type annotations, and term well-typedness remain
+   trusted. *)
+let norm (g : ctx) (t : ty) (tm : tm) : nf =
+  check_vars_nonnegative tm;
+  reify t g (eval g env_id tm)
 
 (* ===== Examples (mirroring theories/Tests.v) and a pretty-printer ===== *)
 
 (* Clamp nonpositive OCaml integers to zero. Coq naturals cannot be negative,
    but this unchecked reference exposes [int] directly to callers. *)
 let rec numeral n = if n <= 0 then Tzero else Tsuc (numeral (n - 1))
-let tadd m n = Trec (TN, m, Tlam (Tlam (Tsuc (Tvar (TN, Vz)))), n)
+let tadd m n = Trec (TN, m, Tlam (Tlam (Tsuc (Tvar (TN, 0)))), n)
 
 (* Predecessor by pair recursion (invariant: rec ... k = (k-1, k)); the motive
    is the product type. Mirrors [tpred] in theories/Tests.v. *)
@@ -225,11 +243,10 @@ let tpred n =
   Tfst (Trec (Tprod (TN, TN),
               Tpair (Tzero, Tzero),
               Tlam (Tlam
-                (Tpair (Tsnd (Tvar (Tprod (TN, TN), Vz)),
-                        Tsuc (Tsnd (Tvar (Tprod (TN, TN), Vz)))))),
+                (Tpair (Tsnd (Tvar (Tprod (TN, TN), 0)),
+                        Tsuc (Tsnd (Tvar (Tprod (TN, TN), 0)))))),
               n))
 
-let rec var_idx = function Vz -> 0 | Vs y -> 1 + var_idx y
 let rec pp_nf n =
   let rec count k = function Nsuc v -> count (k + 1) v | b -> (k, b) in
   match n with
@@ -247,7 +264,7 @@ let rec pp_nf n =
   | Nlam v -> "\206\187. " ^ pp_nf v
   | Npair (v1, v2) -> "(" ^ pp_nf v1 ^ ", " ^ pp_nf v2 ^ ")"
 and pp_ne = function
-  | Nvar x -> "#" ^ string_of_int (var_idx x)
+  | Nvar x -> "#" ^ string_of_int x
   | Napp (u, v) -> "(" ^ pp_ne u ^ " " ^ pp_nf v ^ ")"
   | Nrec (z, s, u) -> Printf.sprintf "rec(%s, %s, %s)" (pp_nf z) (pp_nf s) (pp_ne u)
   | Nif (t, f, u) -> Printf.sprintf "if %s then %s else %s" (pp_ne u) (pp_nf t) (pp_nf f)
@@ -256,20 +273,25 @@ and pp_ne = function
 
 let () =
   assert (numeral (-1) = Tzero);
+  assert (
+    try
+      ignore (norm 0 TN (Tvar (TN, -1)));
+      false
+    with Invalid_argument _ -> true);
   let show name g t tm = Printf.printf "  %-10s ~> %s\n" name (pp_nf (norm g t tm)) in
   print_endline "Native (Obj.magic-free) System T normalizer:\n";
   show "2 + 2" 0 TN (tadd (numeral 2) (numeral 2));
-  show "2 + x" 1 TN (tadd (numeral 2) (Tvar (TN, Vz)));
+  show "2 + x" 1 TN (tadd (numeral 2) (Tvar (TN, 0)));
   show "\206\187x. f x" 1 (Tarr (TN, TN))
-    (Tlam (Tapp (Tvar (Tarr (TN, TN), Vs Vz), Tvar (TN, Vz))));
-  show "f" 1 (Tarr (TN, TN)) (Tvar (Tarr (TN, TN), Vz));
-  show "K" 0 (Tarr (TN, Tarr (TN, TN))) (Tlam (Tlam (Tvar (TN, Vs Vz))));
+    (Tlam (Tapp (Tvar (Tarr (TN, TN), 1), Tvar (TN, 0))));
+  show "f" 1 (Tarr (TN, TN)) (Tvar (Tarr (TN, TN), 0));
+  show "K" 0 (Tarr (TN, Tarr (TN, TN))) (Tlam (Tlam (Tvar (TN, 1))));
   show "pred 3" 0 TN (tpred (numeral 3));
-  show "pred x" 1 TN (tpred (Tvar (TN, Vz)));
-  show "p" 1 (Tprod (TN, TN)) (Tvar (Tprod (TN, TN), Vz));
+  show "pred x" 1 TN (tpred (Tvar (TN, 0)));
+  show "p" 1 (Tprod (TN, TN)) (Tvar (Tprod (TN, TN), 0));
   show "tt" 0 TUnit Tunit;
-  show "u" 1 TUnit (Tvar (TUnit, Vz));
+  show "u" 1 TUnit (Tvar (TUnit, 0));
   show "true" 0 TBool Ttrue;
-  show "b" 1 TBool (Tvar (TBool, Vz));
+  show "b" 1 TBool (Tvar (TBool, 0));
   show "if true" 0 TN (Tif (TN, Ttrue, numeral 1, numeral 2));
-  show "if b" 1 TN (Tif (TN, Tvar (TBool, Vz), numeral 1, numeral 2))
+  show "if b" 1 TN (Tif (TN, Tvar (TBool, 0), numeral 1, numeral 2))
