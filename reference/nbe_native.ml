@@ -271,7 +271,7 @@ and pp_ne = function
   | Nfst u -> "fst " ^ pp_ne u
   | Nsnd u -> "snd " ^ pp_ne u
 
-let () =
+let run_examples () =
   assert (numeral (-1) = Tzero);
   assert (
     try
@@ -295,3 +295,8 @@ let () =
   show "b" 1 TBool (Tvar (TBool, 0));
   show "if true" 0 TN (Tif (TN, Ttrue, numeral 1, numeral 2));
   show "if b" 1 TN (Tif (TN, Tvar (TBool, 0), numeral 1, numeral 2))
+
+(* Keep this file directly runnable while allowing [#mod_use] clients to load
+   it without also running the demonstration program. *)
+let () =
+  if Filename.basename Sys.argv.(0) = "nbe_native.ml" then run_examples ()
