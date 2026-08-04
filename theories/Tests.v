@@ -95,14 +95,15 @@ Proof. reflexivity. Qed.
 (** ** A stuck recursor (open, base type)
 
     [tadd m n] recurses on [n], so the *scrutinee* is the variable in
-    [tadd (numeral 2) (tvar vz)] (context [[N]]). Recursion cannot fire, and the
+    [tadd (tadd (numeral 1) (numeral 1)) (tvar vz)] (context [[N]]). The inner
+    addition computes to [2], but the outer recursion cannot fire, and the
     normal form is a neutral [nrec] blocked on [nvar vz], with [z] and the step
     function reified underneath. Because [tadd] recurses on its second argument,
     [tadd (tvar vz) (numeral 2)] is not stuck: there the variable is the base
     value and recursion runs to [suc (suc vz)]. *)
 
 Example stuck_rec :
-  norm (tadd (numeral 2) (tvar vz) : tm [tN] tN)
+  norm (tadd (tadd (numeral 1) (numeral 1)) (tvar vz) : tm [tN] tN)
   = nne (nrec (nsuc (nsuc nzero))
               (nlam (nlam (nsuc (nne (nvar vz)))))
               (nvar vz)).

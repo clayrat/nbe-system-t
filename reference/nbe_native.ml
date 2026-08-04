@@ -281,7 +281,8 @@ let run_examples () =
   let show name g t tm = Printf.printf "  %-10s ~> %s\n" name (pp_nf (norm g t tm)) in
   print_endline "Native (Obj.magic-free) System T normalizer:\n";
   show "2 + 2" 0 TN (tadd (numeral 2) (numeral 2));
-  show "2 + x" 1 TN (tadd (numeral 2) (Tvar (TN, 0)));
+  show "(1 + 1) + x" 1 TN
+    (tadd (tadd (numeral 1) (numeral 1)) (Tvar (TN, 0)));
   show "\206\187x. f x" 1 (Tarr (TN, TN))
     (Tlam (Tapp (Tvar (Tarr (TN, TN), 1), Tvar (TN, 0))));
   show "f" 1 (Tarr (TN, TN)) (Tvar (Tarr (TN, TN), 0));
