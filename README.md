@@ -94,6 +94,11 @@ Roughly 3600 lines of Rocq across these files.
 make -C extraction        # coqc-extract, dune-build, run
 ```
 
+`extraction/DESIGN.md` explains why the extracted code carries `Obj.magic` and
+per-node type/context indices (both intrinsic to extracting a type-directed,
+intrinsically-typed normalizer), and `reference/nbe_native.ml` is a hand-written,
+`Obj.magic`-free version for comparison.
+
 ## Docker development environment
 
 You can build and run a ready-to-use containerized environment for this project:
@@ -126,7 +131,4 @@ then build/run extraction):
 ./docker/run-project.sh
 ```
 
-`extraction/DESIGN.md` explains why the extracted code carries `Obj.magic` and
-per-node type/context indices (both intrinsic to extracting a type-directed,
-intrinsically-typed normalizer), and `reference/nbe_native.ml` is a hand-written,
-`Obj.magic`-free version for comparison.
+
