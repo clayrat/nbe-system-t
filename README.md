@@ -94,6 +94,38 @@ Roughly 3600 lines of Rocq across these files.
 make -C extraction        # coqc-extract, dune-build, run
 ```
 
+## Docker development environment
+
+You can build and run a ready-to-use containerized environment for this project:
+
+```sh
+./docker/run.sh
+```
+
+This opens a shell inside the container with the repository mounted at
+`/workspace`.
+
+To run a command directly instead of opening a shell:
+
+```sh
+./docker/run.sh make
+./docker/run.sh make -C extraction
+```
+
+By default, the container runs as your current host user (`uid:gid`).  
+To override it, set `DOCKER_RUN_USER`:
+
+```sh
+DOCKER_RUN_USER="0:0" ./docker/run.sh make
+```
+
+To run the full project flow in Docker (generate root makefile, build proofs,
+then build/run extraction):
+
+```sh
+./docker/run-project.sh
+```
+
 `extraction/DESIGN.md` explains why the extracted code carries `Obj.magic` and
 per-node type/context indices (both intrinsic to extracting a type-directed,
 intrinsically-typed normalizer), and `reference/nbe_native.ml` is a hand-written,
